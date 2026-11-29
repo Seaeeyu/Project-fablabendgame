@@ -111,14 +111,6 @@ export default function SuperAdminDashboard() {
             <span>นโยบายระบบ</span>
           </button>
 
-          <Link
-            href="/super-admin/users"
-            className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-all text-left cursor-pointer"
-          >
-            <Users className="w-4 h-4 text-slate-700" />
-            <span>จัดการสิทธิ์ผู้ใช้ (RBAC)</span>
-          </Link>
-
           {/* หมวดหมู่: ฟังก์ชันเจ้าหน้าที่ (Admin Modules) */}
           <div className="pt-3 pb-1 border-t border-slate-100 my-1.5">
             <p className="px-3 py-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
@@ -248,6 +240,15 @@ export default function SuperAdminDashboard() {
         {/* Top Header */}
         <header className="border-b border-slate-200 bg-white sticky top-0 z-40 shadow-xs h-16 flex items-center justify-end px-6 sm:px-8">
           <div className="flex items-center gap-3">
+            {/* Manage Roles Button */}
+            <Link
+              href="/super-admin/users"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-blue-500 bg-white hover:bg-blue-50 text-blue-600 text-xs sm:text-sm font-semibold transition-all shadow-xs cursor-pointer"
+            >
+              <Users className="w-4 h-4 text-blue-600" />
+              <span>Manage Roles</span>
+            </Link>
+
             {/* User Profile Dropdown */}
             <div className="relative">
               <button
@@ -272,6 +273,17 @@ export default function SuperAdminDashboard() {
                       ผู้ดูแลระบบสูงสุด (Super Admin)
                     </p>
                   </div>
+
+                  <Link
+                    href="/super-admin/users"
+                    onClick={() => setIsDropdownOpen(false)}
+                    className="flex items-center gap-2 px-4 py-2 text-xs text-slate-700 hover:bg-slate-50 transition-colors"
+                  >
+                    <Users className="w-4 h-4 text-slate-500" />
+                    <span>จัดการสิทธิ์ผู้ใช้งาน (RBAC)</span>
+                  </Link>
+
+                  <div className="border-t border-slate-100 my-1" />
 
                   <button
                     onClick={handleLogout}
