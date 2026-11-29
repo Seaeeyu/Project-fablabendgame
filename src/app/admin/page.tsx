@@ -10,6 +10,7 @@ import {
   Search, Calendar, Sliders, LayoutDashboard, Users
 } from 'lucide-react';
 import PolicySettingsView from '@/components/PolicySettingsView';
+import EquipmentManagementView from '@/components/EquipmentManagementView';
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -444,17 +445,7 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          {activeTab === 'equipment' && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
-              <div className="w-16 h-16 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center mx-auto mb-4 border border-purple-100">
-                <QrCode className="w-8 h-8" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900">จัดการข้อมูลอุปกรณ์และพิมพ์ QR Code</h3>
-              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
-                เพิ่ม แก้ไข ลบข้อมูลอุปกรณ์ กำหนดหมวดหมู่ สต็อก และพิมพ์ป้าย QR Code
-              </p>
-            </div>
-          )}
+          {activeTab === 'equipment' && <EquipmentManagementView />}
 
           {activeTab === 'damaged' && (
             <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">

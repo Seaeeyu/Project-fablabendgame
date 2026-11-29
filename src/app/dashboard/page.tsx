@@ -9,6 +9,7 @@ import {
   CalendarDays, FileText, CheckSquare, PackageCheck, QrCode, AlertOctagon, Sliders, LayoutDashboard
 } from 'lucide-react';
 import PolicySettingsView from '@/components/PolicySettingsView';
+import EquipmentManagementView from '@/components/EquipmentManagementView';
 
 export default function UserDashboard() {
   const router = useRouter();
@@ -462,6 +463,9 @@ export default function UserDashboard() {
               </p>
             </div>
           )}
+
+          {activeTab === 'policy' && <PolicySettingsView />}
+          {activeTab === 'equipment' && <EquipmentManagementView />}
         </main>
       </div>
     </div>

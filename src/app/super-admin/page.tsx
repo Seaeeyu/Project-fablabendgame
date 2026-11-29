@@ -12,6 +12,7 @@ import {
   PackageCheck, QrCode, AlertOctagon
 } from 'lucide-react';
 import PolicySettingsView from '@/components/PolicySettingsView';
+import EquipmentManagementView from '@/components/EquipmentManagementView';
 
 export default function SuperAdminDashboard() {
   const router = useRouter();
@@ -570,15 +571,7 @@ export default function SuperAdminDashboard() {
           )}
 
           {/* TAB: จัดการข้อมูล & QR Code (Admin) */}
-          {activeTab === 'admin_equip' && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
-              <QrCode className="w-12 h-12 text-purple-500 mx-auto mb-3" />
-              <h3 className="text-lg font-bold text-slate-900">จัดการข้อมูลอุปกรณ์และพิมพ์ QR Code</h3>
-              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
-                เพิ่ม แก้ไข ลบข้อมูลอุปกรณ์ กำหนดหมวดหมู่ สต็อก และพิมพ์ป้าย QR Code
-              </p>
-            </div>
-          )}
+          {activeTab === 'admin_equip' && <EquipmentManagementView />}
 
           {/* TAB: แจ้งชำรุด / เกินกำหนด (Admin) */}
           {activeTab === 'damaged' && (
