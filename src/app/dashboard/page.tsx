@@ -14,6 +14,7 @@ export default function UserDashboard() {
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [permissions, setPermissions] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<'catalog' | 'reserve' | 'history' | 'report'>('catalog');
 
   useEffect(() => {
@@ -29,7 +30,34 @@ export default function UserDashboard() {
       .catch(() => {
         router.push('/login');
       });
+
+    fetch('/api/settings/permissions')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.permissions) setPermissions(data.permissions);
+      })
+      .catch(() => {});
   }, [router]);
+
+  const canAccess = (menuKey: string) => {
+    if (!permissions) return true;
+    if (!permissions[menuKey]) return false;
+    return permissions[menuKey].roles?.includes(user?.role || 'USER');
+  };
+
+  useEffect(() => {
+    if (!permissions) return;
+    const tabMap: Record<string, string> = {
+      catalog: 'user_catalog',
+      reserve: 'user_reserve',
+      history: 'user_history',
+      report: 'user_report',
+    };
+    if (!canAccess(tabMap[activeTab])) {
+      const available = (['catalog', 'reserve', 'history', 'report'] as const).find((t) => canAccess(tabMap[t]));
+      if (available) setActiveTab(available);
+    }
+  }, [permissions]);
 
   const handleLogout = async () => {
     await fetch('/api/auth/me', { method: 'POST' });
@@ -66,66 +94,77 @@ export default function UserDashboard() {
         {/* Sidebar Navigation (ฟังก์ชันของ User ตามขอบเขตบทที่ 1) */}
         <nav className="p-4 space-y-1.5 flex-1">
           {/* เมนูที่ 1: รายการอุปกรณ์ทั้งหมด */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('catalog')}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
-              activeTab === 'catalog'
-                ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Search className="w-4 h-4 text-slate-800" />
-            <span>รายการอุปกรณ์</span>
-          </button>
-
-          <div className="border-t border-slate-100 my-2" />
+          {canAccess('user_catalog') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('catalog')}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'catalog'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <Search className="w-4 h-4 text-slate-800" />
+              <span>รายการอุปกรณ์</span>
+            </button>
+          )}
 
           {/* เมนูที่ 2: จองยืมอุปกรณ์ล่วงหน้า */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('reserve')}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
-              activeTab === 'reserve'
-                ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Calendar className="w-4 h-4 text-slate-800" />
-            <span>จองยืมอุปกรณ์</span>
-          </button>
-
-          <div className="border-t border-slate-100 my-2" />
+          {canAccess('user_reserve') && (
+            <>
+              {canAccess('user_catalog') && <div className="border-t border-slate-100 my-2" />}
+              <button
+                type="button"
+                onClick={() => setActiveTab('reserve')}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
+                  activeTab === 'reserve'
+                    ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <Calendar className="w-4 h-4 text-slate-800" />
+                <span>จองยืมอุปกรณ์</span>
+              </button>
+            </>
+          )}
 
           {/* เมนูที่ 3: ประวัติการยืม-คืน */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('history')}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
-              activeTab === 'history'
-                ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Clock className="w-4 h-4 text-slate-800" />
-            <span>ประวัติการยืม-คืน</span>
-          </button>
-
-          <div className="border-t border-slate-100 my-2" />
+          {canAccess('user_history') && (
+            <>
+              {(canAccess('user_catalog') || canAccess('user_reserve')) && <div className="border-t border-slate-100 my-2" />}
+              <button
+                type="button"
+                onClick={() => setActiveTab('history')}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
+                  activeTab === 'history'
+                    ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <Clock className="w-4 h-4 text-slate-800" />
+                <span>ประวัติการยืม-คืน</span>
+              </button>
+            </>
+          )}
 
           {/* เมนูที่ 4: แจ้งชำรุด/มีปัญหา */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('report')}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
-              activeTab === 'report'
-                ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <AlertTriangle className="w-4 h-4 text-slate-800" />
-            <span>แจ้งอุปกรณ์ชำรุด</span>
-          </button>
+          {canAccess('user_report') && (
+            <>
+              {(canAccess('user_catalog') || canAccess('user_reserve') || canAccess('user_history')) && <div className="border-t border-slate-100 my-2" />}
+              <button
+                type="button"
+                onClick={() => setActiveTab('report')}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
+                  activeTab === 'report'
+                    ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <AlertTriangle className="w-4 h-4 text-slate-800" />
+                <span>แจ้งอุปกรณ์ชำรุด</span>
+              </button>
+            </>
+          )}
         </nav>
 
         {/* Footer info in sidebar */}

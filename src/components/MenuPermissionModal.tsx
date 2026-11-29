@@ -69,7 +69,10 @@ export default function MenuPermissionModal({ isOpen, onClose }: MenuPermissionM
       setTimeout(() => {
         setMessage(null);
         onClose();
-      }, 1200);
+        if (typeof window !== 'undefined') {
+          window.location.reload();
+        }
+      }, 700);
     } catch (err: any) {
       setMessage({ text: err.message, type: 'error' });
     } finally {

@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { 
   LogOut, ShieldCheck, CheckSquare, PackageCheck, 
   AlertOctagon, QrCode, Wrench, Package,
-  ChevronDown, UserCircle2, Clock, CheckCircle2, AlertTriangle, Layers
+  ChevronDown, UserCircle2, Clock, CheckCircle2, AlertTriangle, Layers,
+  Search, Calendar
 } from 'lucide-react';
 
 export default function AdminDashboard() {
@@ -14,7 +15,11 @@ export default function AdminDashboard() {
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'approvals' | 'handover' | 'equipment' | 'damaged'>('approvals');
+  const [permissions, setPermissions] = useState<any>(null);
+  const [activeTab, setActiveTab] = useState<
+    'approvals' | 'handover' | 'equipment' | 'damaged' | 
+    'catalog' | 'reserve' | 'history' | 'report'
+  >('approvals');
 
   useEffect(() => {
     fetch('/api/auth/me')
@@ -33,7 +38,39 @@ export default function AdminDashboard() {
       .catch(() => {
         router.push('/login');
       });
+
+    fetch('/api/settings/permissions')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.permissions) setPermissions(data.permissions);
+      })
+      .catch(() => {});
   }, [router]);
+
+  const canAccess = (menuKey: string) => {
+    if (!permissions) return true;
+    if (!permissions[menuKey]) return false;
+    return permissions[menuKey].roles?.includes(user?.role || 'ADMIN');
+  };
+
+  useEffect(() => {
+    if (!permissions) return;
+    const tabMap: Record<string, string> = {
+      approvals: 'admin_approvals',
+      handover: 'admin_handover',
+      equipment: 'admin_equipment',
+      damaged: 'admin_damaged',
+      catalog: 'user_catalog',
+      reserve: 'user_reserve',
+      history: 'user_history',
+      report: 'user_report',
+    };
+    if (!canAccess(tabMap[activeTab])) {
+      const allTabs = ['approvals', 'handover', 'equipment', 'damaged', 'catalog', 'reserve', 'history', 'report'];
+      const available = allTabs.find((t) => canAccess(tabMap[t]));
+      if (available) setActiveTab(available as any);
+    }
+  }, [permissions]);
 
   const handleLogout = async () => {
     await fetch('/api/auth/me', { method: 'POST' });
@@ -67,69 +104,110 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        {/* Sidebar Navigation (4 เมนูตามหน้าที่จริง) */}
-        <nav className="p-4 space-y-1.5 flex-1">
+        {/* Sidebar Navigation */}
+        <nav className="p-4 space-y-1.5 flex-1 overflow-y-auto">
           {/* เมนูที่ 1: อนุมัติคำขอยืม */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('approvals')}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
-              activeTab === 'approvals'
-                ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <CheckSquare className="w-4 h-4 text-slate-800" />
-            <span>อนุมัติคำขอยืม</span>
-          </button>
-
-          <div className="border-t border-slate-100 my-2" />
+          {canAccess('admin_approvals') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('approvals')}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'approvals'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <CheckSquare className="w-4 h-4 text-slate-800" />
+              <span>อนุมัติคำขอยืม</span>
+            </button>
+          )}
 
           {/* เมนูที่ 2: ส่งมอบ - รับคืน */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('handover')}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
-              activeTab === 'handover'
-                ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <PackageCheck className="w-4 h-4 text-slate-800" />
-            <span>ส่งมอบ - รับคืน</span>
-          </button>
-
-          <div className="border-t border-slate-100 my-2" />
+          {canAccess('admin_handover') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('handover')}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'handover'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <PackageCheck className="w-4 h-4 text-slate-800" />
+              <span>ส่งมอบ - รับคืน</span>
+            </button>
+          )}
 
           {/* เมนูที่ 3: จัดการข้อมูล & QR Code */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('equipment')}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
-              activeTab === 'equipment'
-                ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <QrCode className="w-4 h-4 text-slate-800" />
-            <span>จัดการข้อมูล & QR Code</span>
-          </button>
-
-          <div className="border-t border-slate-100 my-2" />
+          {canAccess('admin_equipment') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('equipment')}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'equipment'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <QrCode className="w-4 h-4 text-slate-800" />
+              <span>จัดการข้อมูล & QR Code</span>
+            </button>
+          )}
 
           {/* เมนูที่ 4: แจ้งชำรุด / เกินกำหนด */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('damaged')}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
-              activeTab === 'damaged'
-                ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <AlertOctagon className="w-4 h-4 text-slate-800" />
-            <span>แจ้งชำรุด / เกินกำหนด</span>
-          </button>
+          {canAccess('admin_damaged') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('damaged')}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'damaged'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <AlertOctagon className="w-4 h-4 text-slate-800" />
+              <span>แจ้งชำรุด / เกินกำหนด</span>
+            </button>
+          )}
+
+          {/* เมนูของผู้ใช้ (กรณีที่ Super Admin ให้สิทธิ์แก่ Admin เช่น รายการอุปกรณ์ หรือแจ้งชำรุด) */}
+          {(canAccess('user_catalog') || canAccess('user_report')) && (
+            <div className="pt-3 pb-1 border-t border-slate-100 my-1.5">
+              <p className="px-3 py-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
+                เมนูผู้ใช้งานที่ได้รับสิทธิ์
+              </p>
+            </div>
+          )}
+
+          {canAccess('user_catalog') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('catalog')}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'catalog'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <Search className="w-4 h-4 text-slate-800" />
+              <span>รายการอุปกรณ์ (User)</span>
+            </button>
+          )}
+
+          {canAccess('user_report') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('report')}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'report'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <AlertTriangle className="w-4 h-4 text-slate-800" />
+              <span>แจ้งอุปกรณ์ชำรุด (User)</span>
+            </button>
+          )}
         </nav>
 
         {/* Footer info in sidebar */}

@@ -18,6 +18,7 @@ export default function SuperAdminDashboard() {
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [permissions, setPermissions] = useState<any>(null);
 
   // Tab State ครอบคลุมเมนูทั้งหมดของ Super Admin, Admin และ User
   const [activeTab, setActiveTab] = useState<
@@ -45,7 +46,41 @@ export default function SuperAdminDashboard() {
       .catch(() => {
         router.push('/login');
       });
+
+    fetch('/api/settings/permissions')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.permissions) setPermissions(data.permissions);
+      })
+      .catch(() => {});
   }, [router]);
+
+  const canAccess = (menuKey: string) => {
+    if (!permissions) return true;
+    if (!permissions[menuKey]) return false;
+    return permissions[menuKey].roles?.includes('SUPER_ADMIN');
+  };
+
+  useEffect(() => {
+    if (!permissions) return;
+    const tabMap: Record<string, string> = {
+      dashboard: 'super_dashboard',
+      policy: 'super_policy',
+      approvals: 'admin_approvals',
+      handover: 'admin_handover',
+      admin_equip: 'admin_equipment',
+      damaged: 'admin_damaged',
+      user_catalog: 'user_catalog',
+      user_reserve: 'user_reserve',
+      user_history: 'user_history',
+      user_report: 'user_report',
+    };
+    if (!canAccess(tabMap[activeTab])) {
+      const allTabs = ['dashboard', 'policy', 'approvals', 'handover', 'admin_equip', 'damaged', 'user_catalog', 'user_reserve', 'user_history', 'user_report'];
+      const available = allTabs.find((t) => canAccess(tabMap[t]));
+      if (available) setActiveTab(available as any);
+    }
+  }, [permissions]);
 
   const handleLogout = async () => {
     await fetch('/api/auth/me', { method: 'POST' });
@@ -82,150 +117,179 @@ export default function SuperAdminDashboard() {
         {/* Sidebar Navigation */}
         <nav className="p-3 space-y-1 flex-1 overflow-y-auto">
           {/* หมวดหมู่: ผู้ดูแลสูงสุด (Super Admin) */}
-          <p className="px-3 py-1.5 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
-            การบริหารระบบ
-          </p>
-          <button
-            type="button"
-            onClick={() => setActiveTab('dashboard')}
-            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
-              activeTab === 'dashboard'
-                ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <LayoutDashboard className="w-4 h-4 text-slate-800" />
-            <span>Dashboard ภาพรวม</span>
-          </button>
+          {(canAccess('super_dashboard') || canAccess('super_policy')) && (
+            <p className="px-3 py-1.5 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
+              การบริหารระบบ
+            </p>
+          )}
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('policy')}
-            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
-              activeTab === 'policy'
-                ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Sliders className="w-4 h-4 text-slate-800" />
-            <span>นโยบายระบบ</span>
-          </button>
+          {canAccess('super_dashboard') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('dashboard')}
+              className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'dashboard'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <LayoutDashboard className="w-4 h-4 text-slate-800" />
+              <span>Dashboard ภาพรวม</span>
+            </button>
+          )}
+
+          {canAccess('super_policy') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('policy')}
+              className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'policy'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <Sliders className="w-4 h-4 text-slate-800" />
+              <span>นโยบายระบบ</span>
+            </button>
+          )}
 
           {/* หมวดหมู่: ฟังก์ชันเจ้าหน้าที่ (Admin Modules) */}
-          <div className="pt-3 pb-1 border-t border-slate-100 my-1.5">
-            <p className="px-3 py-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
-              งานเจ้าหน้าที่ (Admin)
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setActiveTab('approvals')}
-            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
-              activeTab === 'approvals'
-                ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <CheckSquare className="w-4 h-4 text-slate-800" />
-            <span>อนุมัติคำขอยืม</span>
-          </button>
+          {(canAccess('admin_approvals') || canAccess('admin_handover') || canAccess('admin_equipment') || canAccess('admin_damaged')) && (
+            <div className="pt-3 pb-1 border-t border-slate-100 my-1.5">
+              <p className="px-3 py-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
+                งานเจ้าหน้าที่ (Admin)
+              </p>
+            </div>
+          )}
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('handover')}
-            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
-              activeTab === 'handover'
-                ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <PackageCheck className="w-4 h-4 text-slate-800" />
-            <span>ส่งมอบ - รับคืน</span>
-          </button>
+          {canAccess('admin_approvals') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('approvals')}
+              className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'approvals'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <CheckSquare className="w-4 h-4 text-slate-800" />
+              <span>อนุมัติคำขอยืม</span>
+            </button>
+          )}
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('admin_equip')}
-            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
-              activeTab === 'admin_equip'
-                ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <QrCode className="w-4 h-4 text-slate-800" />
-            <span>จัดการข้อมูล & QR Code</span>
-          </button>
+          {canAccess('admin_handover') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('handover')}
+              className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'handover'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <PackageCheck className="w-4 h-4 text-slate-800" />
+              <span>ส่งมอบ - รับคืน</span>
+            </button>
+          )}
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('damaged')}
-            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
-              activeTab === 'damaged'
-                ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <AlertOctagon className="w-4 h-4 text-slate-800" />
-            <span>แจ้งชำรุด / เกินกำหนด</span>
-          </button>
+          {canAccess('admin_equipment') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('admin_equip')}
+              className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'admin_equip'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <QrCode className="w-4 h-4 text-slate-800" />
+              <span>จัดการข้อมูล & QR Code</span>
+            </button>
+          )}
+
+          {canAccess('admin_damaged') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('damaged')}
+              className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'damaged'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <AlertOctagon className="w-4 h-4 text-slate-800" />
+              <span>แจ้งชำรุด / เกินกำหนด</span>
+            </button>
+          )}
 
           {/* หมวดหมู่: ฟังก์ชันผู้ใช้งาน (User Modules) */}
-          <div className="pt-3 pb-1 border-t border-slate-100 my-1.5">
-            <p className="px-3 py-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
-              งานผู้ใช้ทั่วไป (User)
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setActiveTab('user_catalog')}
-            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
-              activeTab === 'user_catalog'
-                ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Search className="w-4 h-4 text-slate-800" />
-            <span>รายการอุปกรณ์ (User)</span>
-          </button>
+          {(canAccess('user_catalog') || canAccess('user_reserve') || canAccess('user_history') || canAccess('user_report')) && (
+            <div className="pt-3 pb-1 border-t border-slate-100 my-1.5">
+              <p className="px-3 py-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
+                งานผู้ใช้ทั่วไป (User)
+              </p>
+            </div>
+          )}
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('user_reserve')}
-            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
-              activeTab === 'user_reserve'
-                ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Calendar className="w-4 h-4 text-slate-800" />
-            <span>จองยืมอุปกรณ์ (User)</span>
-          </button>
+          {canAccess('user_catalog') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('user_catalog')}
+              className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'user_catalog'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <Search className="w-4 h-4 text-slate-800" />
+              <span>รายการอุปกรณ์ (User)</span>
+            </button>
+          )}
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('user_history')}
-            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
-              activeTab === 'user_history'
-                ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Clock className="w-4 h-4 text-slate-800" />
-            <span>ประวัติยืม-คืน (User)</span>
-          </button>
+          {canAccess('user_reserve') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('user_reserve')}
+              className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'user_reserve'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <Calendar className="w-4 h-4 text-slate-800" />
+              <span>จองยืมอุปกรณ์ (User)</span>
+            </button>
+          )}
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('user_report')}
-            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
-              activeTab === 'user_report'
-                ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <AlertTriangle className="w-4 h-4 text-slate-800" />
-            <span>แจ้งชำรุด (User)</span>
-          </button>
+          {canAccess('user_history') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('user_history')}
+              className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'user_history'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <Clock className="w-4 h-4 text-slate-800" />
+              <span>ประวัติยืม-คืน (User)</span>
+            </button>
+          )}
+
+          {canAccess('user_report') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('user_report')}
+              className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'user_report'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <AlertTriangle className="w-4 h-4 text-slate-800" />
+              <span>แจ้งชำรุด (User)</span>
+            </button>
+          )}
         </nav>
 
         {/* Footer info in sidebar */}
@@ -241,13 +305,15 @@ export default function SuperAdminDashboard() {
         <header className="border-b border-slate-200 bg-white sticky top-0 z-40 shadow-xs h-16 flex items-center justify-end px-6 sm:px-8">
           <div className="flex items-center gap-3">
             {/* Manage Roles Button */}
-            <Link
-              href="/super-admin/users"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-blue-500 bg-white hover:bg-blue-50 text-blue-600 text-xs sm:text-sm font-semibold transition-all shadow-xs cursor-pointer"
-            >
-              <Users className="w-4 h-4 text-blue-600" />
-              <span>Manage Roles</span>
-            </Link>
+            {canAccess('super_roles') && (
+              <Link
+                href="/super-admin/users"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-blue-500 bg-white hover:bg-blue-50 text-blue-600 text-xs sm:text-sm font-semibold transition-all shadow-xs cursor-pointer"
+              >
+                <Users className="w-4 h-4 text-blue-600" />
+                <span>Manage Roles</span>
+              </Link>
+            )}
 
             {/* User Profile Dropdown */}
             <div className="relative">
@@ -274,16 +340,20 @@ export default function SuperAdminDashboard() {
                     </p>
                   </div>
 
-                  <Link
-                    href="/super-admin/users"
-                    onClick={() => setIsDropdownOpen(false)}
-                    className="flex items-center gap-2 px-4 py-2 text-xs text-slate-700 hover:bg-slate-50 transition-colors"
-                  >
-                    <Users className="w-4 h-4 text-slate-500" />
-                    <span>จัดการสิทธิ์ผู้ใช้งาน (RBAC)</span>
-                  </Link>
+                  {canAccess('super_roles') && (
+                    <>
+                      <Link
+                        href="/super-admin/users"
+                        onClick={() => setIsDropdownOpen(false)}
+                        className="flex items-center gap-2 px-4 py-2 text-xs text-slate-700 hover:bg-slate-50 transition-colors"
+                      >
+                        <Users className="w-4 h-4 text-slate-500" />
+                        <span>จัดการสิทธิ์ผู้ใช้งาน (RBAC)</span>
+                      </Link>
 
-                  <div className="border-t border-slate-100 my-1" />
+                      <div className="border-t border-slate-100 my-1" />
+                    </>
+                  )}
 
                   <button
                     onClick={handleLogout}
