@@ -12,18 +12,54 @@ async function getAuthUser() {
   return verifyToken(token);
 }
 
+// ฟังก์ชันสร้างรหัสอุปกรณ์อัตโนมัติตาม วันที่ เดือน ปี เวลา ชั่วโมง นาที วินาที (DDMMYYYYHHmmss)
+export function generateTimestampCode(date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const d = pad(date.getDate());
+  const m = pad(date.getMonth() + 1);
+  const y = date.getFullYear();
+  const hh = pad(date.getHours());
+  const mm = pad(date.getMinutes());
+  const ss = pad(date.getSeconds());
+  return `${d}${m}${y}${hh}${mm}${ss}`;
+}
+
+export function getNextEquipmentCode(db?: any): string {
+  const code = generateTimestampCode(new Date());
+  if (!db) return code;
+  let finalCode = code;
+  let counter = 1;
+  while (db.prepare('SELECT id FROM equipment WHERE code = ?').get(finalCode)) {
+    finalCode = `${code}_${counter}`;
+    counter++;
+  }
+  return finalCode;
+}
+
 // GET /api/equipment
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
+    const db = getDB();
+
+    // กรณีขอรหัสอุปกรณ์ถัดไปเพื่อนำไปแสดงผลในฟอร์มอัตโนมัติ
+    if (searchParams.get('action') === 'next_code') {
+      return NextResponse.json({
+        nextCode: getNextEquipmentCode(db),
+      }, {
+        headers: {
+          'Cache-Control': 'no-store, no-cache, must-revalidate',
+        },
+      });
+    }
+
     const search = searchParams.get('search') || '';
     const status = searchParams.get('status') || 'ALL';
     const category = searchParams.get('category') || 'ALL';
+    const itemType = searchParams.get('item_type') || 'ALL';
     const page = parseInt(searchParams.get('page') || '1', 10);
     const limit = parseInt(searchParams.get('limit') || '10', 10);
     const offset = (page - 1) * limit;
-
-    const db = getDB();
 
     let query = 'SELECT * FROM equipment WHERE 1=1';
     const params: any[] = [];
@@ -44,6 +80,11 @@ export async function GET(request: Request) {
       params.push(category);
     }
 
+    if (itemType !== 'ALL') {
+      query += ' AND item_type = ?';
+      params.push(itemType);
+    }
+
     // Count total
     const countQuery = query.replace('SELECT *', 'SELECT COUNT(*) as total');
     const totalRow = db.prepare(countQuery).get(...params) as { total: number };
@@ -61,6 +102,7 @@ export async function GET(request: Request) {
         page,
         limit,
         totalPages: Math.ceil(total / limit) || 1,
+        nextCode: getNextEquipmentCode(db),
       },
       {
         headers: {
@@ -82,9 +124,11 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
+    const db = getDB();
+
     const {
-      code,
       name,
+      item_type = 'เบิกจ่าย',
       category = 'วัสดุ',
       quantity = 1,
       available,
@@ -92,14 +136,16 @@ export async function POST(request: Request) {
       location = 'ตู้เก็บอุปกรณ์ A1',
       status = 'AVAILABLE',
       description = '',
+      purchase_date = '',
       image_url = '',
     } = body;
 
-    if (!code || !name) {
-      return NextResponse.json({ error: 'กรุณากรอกรหัสและชื่ออุปกรณ์' }, { status: 400 });
-    }
+    // ถ้ารหัสว่าง ให้สร้างอัตโนมัติตามลำดับถัดไป
+    const code = (body.code && body.code.trim()) ? body.code.trim() : getNextEquipmentCode(db);
 
-    const db = getDB();
+    if (!name || !name.trim()) {
+      return NextResponse.json({ error: 'กรุณากรอกชื่ออุปกรณ์' }, { status: 400 });
+    }
 
     // Check duplicate code
     const existing = db.prepare('SELECT id FROM equipment WHERE code = ?').get(code);
@@ -107,17 +153,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: `รหัสอุปกรณ์ ${code} มีอยู่ในระบบแล้ว` }, { status: 400 });
     }
 
-    const qty = parseInt(quantity, 10) || 1;
-    const avail = available !== undefined ? parseInt(available, 10) : qty;
+    // กฎ: ครุภัณฑ์ 1 ID = 1 ชิ้น, เบิกจ่าย 1 ID = หลายชิ้น
+    const isDurable = item_type === 'ครุภัณฑ์';
+    const qty = isDurable ? 1 : (parseInt(quantity, 10) || 1);
+    const avail = isDurable ? 1 : (available !== undefined ? parseInt(available, 10) : qty);
 
     const stmt = db.prepare(`
-      INSERT INTO equipment (code, name, category, quantity, available, unit, location, status, description, image_url)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO equipment (code, name, item_type, category, quantity, available, unit, location, status, description, purchase_date, image_url)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     const result = stmt.run(
-      code.trim(),
+      code,
       name.trim(),
+      item_type,
       category.trim(),
       qty,
       avail,
@@ -125,6 +174,7 @@ export async function POST(request: Request) {
       location.trim(),
       status,
       description.trim(),
+      purchase_date ? purchase_date.trim() : '',
       image_url.trim()
     );
 
@@ -149,6 +199,7 @@ export async function PUT(request: Request) {
       id,
       code,
       name,
+      item_type = 'เบิกจ่าย',
       category,
       quantity,
       available,
@@ -156,37 +207,46 @@ export async function PUT(request: Request) {
       location,
       status,
       description,
+      purchase_date,
       image_url,
     } = body;
 
-    if (!id || !code || !name) {
+    if (!id || !name) {
       return NextResponse.json({ error: 'ข้อมูลไม่ครบถ้วน' }, { status: 400 });
     }
 
     const db = getDB();
 
-    // Check duplicate code with another id
-    const existing = db.prepare('SELECT id FROM equipment WHERE code = ? AND id != ?').get(code, id);
-    if (existing) {
-      return NextResponse.json({ error: `รหัสอุปกรณ์ ${code} ถูกใช้งานแล้วโดยอุปกรณ์อื่น` }, { status: 400 });
+    // ตรวจสอบอุปกรณ์เดิมในระบบ และคงรหัสอุปกรณ์เดิมเสมอ (ห้ามเปลี่ยนไอดีและ QR Code เมื่อแก้ไข)
+    const existing = db.prepare('SELECT * FROM equipment WHERE id = ?').get(id) as any;
+    if (!existing) {
+      return NextResponse.json({ error: 'ไม่พบอุปกรณ์ที่ต้องการแก้ไข' }, { status: 404 });
     }
+    const fixedCode = existing.code;
+
+    // กฎ: ครุภัณฑ์ 1 ID = 1 ชิ้น, เบิกจ่าย 1 ID = หลายชิ้น
+    const isDurable = item_type === 'ครุภัณฑ์';
+    const finalQty = isDurable ? 1 : parseInt(quantity, 10);
+    const finalAvail = isDurable ? Math.min(parseInt(available, 10) || 1, 1) : parseInt(available, 10);
 
     const stmt = db.prepare(`
       UPDATE equipment
-      SET code = ?, name = ?, category = ?, quantity = ?, available = ?, unit = ?, location = ?, status = ?, description = ?, image_url = ?, updated_at = CURRENT_TIMESTAMP
+      SET code = ?, name = ?, item_type = ?, category = ?, quantity = ?, available = ?, unit = ?, location = ?, status = ?, description = ?, purchase_date = ?, image_url = ?, updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
     `);
 
     stmt.run(
-      code.trim(),
+      fixedCode,
       name.trim(),
+      item_type,
       category.trim(),
-      parseInt(quantity, 10),
-      parseInt(available, 10),
+      finalQty,
+      finalAvail,
       unit.trim(),
       location.trim(),
       status,
       description ? description.trim() : '',
+      purchase_date ? purchase_date.trim() : '',
       image_url ? image_url.trim() : '',
       id
     );

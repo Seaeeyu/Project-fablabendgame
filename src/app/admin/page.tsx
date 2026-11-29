@@ -3,14 +3,15 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { 
-  LogOut, ShieldCheck, CheckSquare, PackageCheck, 
+import {
+  LogOut, ShieldCheck, CheckSquare, PackageCheck,
   AlertOctagon, QrCode, Wrench, Package,
   ChevronDown, UserCircle2, Clock, CheckCircle2, AlertTriangle, Layers,
   Search, Calendar, Sliders, LayoutDashboard, Users
 } from 'lucide-react';
 import PolicySettingsView from '@/components/PolicySettingsView';
 import EquipmentManagementView from '@/components/EquipmentManagementView';
+import BorrowApprovalView from '@/components/BorrowApprovalView';
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -19,7 +20,7 @@ export default function AdminDashboard() {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [permissions, setPermissions] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<
-    'approvals' | 'handover' | 'equipment' | 'damaged' | 
+    'approvals' | 'handover' | 'equipment' | 'damaged' |
     'catalog' | 'reserve' | 'history' | 'report' |
     'policy' | 'dashboard'
   >('approvals');
@@ -30,7 +31,7 @@ export default function AdminDashboard() {
       .then((data) => {
         if (data.permissions) setPermissions(data.permissions);
       })
-      .catch(() => {});
+      .catch(() => { });
   };
 
   useEffect(() => {
@@ -127,11 +128,10 @@ export default function AdminDashboard() {
             <button
               type="button"
               onClick={() => setActiveTab('approvals')}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
-                activeTab === 'approvals'
-                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${activeTab === 'approvals'
+                ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100'
+                }`}
             >
               <CheckSquare className="w-4 h-4 text-slate-800" />
               <span>อนุมัติคำขอยืม</span>
@@ -143,11 +143,10 @@ export default function AdminDashboard() {
             <button
               type="button"
               onClick={() => setActiveTab('handover')}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
-                activeTab === 'handover'
-                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${activeTab === 'handover'
+                ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100'
+                }`}
             >
               <PackageCheck className="w-4 h-4 text-slate-800" />
               <span>ส่งมอบ - รับคืน</span>
@@ -159,11 +158,10 @@ export default function AdminDashboard() {
             <button
               type="button"
               onClick={() => setActiveTab('equipment')}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
-                activeTab === 'equipment'
-                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${activeTab === 'equipment'
+                ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100'
+                }`}
             >
               <QrCode className="w-4 h-4 text-slate-800" />
               <span>จัดการข้อมูล & QR Code</span>
@@ -175,11 +173,10 @@ export default function AdminDashboard() {
             <button
               type="button"
               onClick={() => setActiveTab('damaged')}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
-                activeTab === 'damaged'
-                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${activeTab === 'damaged'
+                ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100'
+                }`}
             >
               <AlertOctagon className="w-4 h-4 text-slate-800" />
               <span>แจ้งชำรุด / เกินกำหนด</span>
@@ -199,11 +196,10 @@ export default function AdminDashboard() {
             <button
               type="button"
               onClick={() => setActiveTab('dashboard')}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
-                activeTab === 'dashboard'
-                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${activeTab === 'dashboard'
+                ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100'
+                }`}
             >
               <LayoutDashboard className="w-4 h-4 text-slate-800" />
               <span>Dashboard ภาพรวม</span>
@@ -214,11 +210,10 @@ export default function AdminDashboard() {
             <button
               type="button"
               onClick={() => setActiveTab('policy')}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
-                activeTab === 'policy'
-                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${activeTab === 'policy'
+                ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100'
+                }`}
             >
               <Sliders className="w-4 h-4 text-slate-800" />
               <span>นโยบายระบบ</span>
@@ -248,11 +243,10 @@ export default function AdminDashboard() {
             <button
               type="button"
               onClick={() => setActiveTab('catalog')}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
-                activeTab === 'catalog'
-                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${activeTab === 'catalog'
+                ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100'
+                }`}
             >
               <Search className="w-4 h-4 text-slate-800" />
               <span>รายการอุปกรณ์ (User)</span>
@@ -263,11 +257,10 @@ export default function AdminDashboard() {
             <button
               type="button"
               onClick={() => setActiveTab('reserve')}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
-                activeTab === 'reserve'
-                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${activeTab === 'reserve'
+                ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100'
+                }`}
             >
               <Calendar className="w-4 h-4 text-slate-800" />
               <span>จองยืมอุปกรณ์ (User)</span>
@@ -278,11 +271,10 @@ export default function AdminDashboard() {
             <button
               type="button"
               onClick={() => setActiveTab('history')}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
-                activeTab === 'history'
-                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${activeTab === 'history'
+                ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100'
+                }`}
             >
               <Clock className="w-4 h-4 text-slate-800" />
               <span>ประวัติการยืม-คืน (User)</span>
@@ -293,11 +285,10 @@ export default function AdminDashboard() {
             <button
               type="button"
               onClick={() => setActiveTab('report')}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
-                activeTab === 'report'
-                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${activeTab === 'report'
+                ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100'
+                }`}
             >
               <AlertTriangle className="w-4 h-4 text-slate-800" />
               <span>แจ้งอุปกรณ์ชำรุด (User)</span>
@@ -357,81 +348,8 @@ export default function AdminDashboard() {
 
         {/* Content Body */}
         <main className="p-6 sm:p-8 flex-1 space-y-6">
-          {/* Quick Selection Cards ด้านบน (กดสลับแท็บได้) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div 
-              onClick={() => setActiveTab('approvals')}
-              className={`p-5 rounded-2xl border transition-all cursor-pointer group ${
-                activeTab === 'approvals' 
-                  ? 'bg-blue-50/50 border-blue-400 shadow-sm ring-2 ring-blue-400/20' 
-                  : 'bg-white border-slate-200 hover:border-blue-300 hover:shadow-md'
-              }`}
-            >
-              <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 mb-3 group-hover:scale-105 transition-all">
-                <CheckSquare className="w-5 h-5" />
-              </div>
-              <h4 className="font-bold text-slate-900 text-sm">อนุมัติคำขอยืม</h4>
-              <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">ตรวจสอบคำขอยืมจากนักศึกษา</p>
-            </div>
-
-            <div 
-              onClick={() => setActiveTab('handover')}
-              className={`p-5 rounded-2xl border transition-all cursor-pointer group ${
-                activeTab === 'handover' 
-                  ? 'bg-emerald-50/50 border-emerald-400 shadow-sm ring-2 ring-emerald-400/20' 
-                  : 'bg-white border-slate-200 hover:border-emerald-300 hover:shadow-md'
-              }`}
-            >
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 mb-3 group-hover:scale-105 transition-all">
-                <PackageCheck className="w-5 h-5" />
-              </div>
-              <h4 className="font-bold text-slate-900 text-sm">ส่งมอบ - รับคืน</h4>
-              <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">บันทึกตรวจสภาพหลังรับคืน</p>
-            </div>
-
-            <div 
-              onClick={() => setActiveTab('equipment')}
-              className={`p-5 rounded-2xl border transition-all cursor-pointer group ${
-                activeTab === 'equipment' 
-                  ? 'bg-purple-50/50 border-purple-400 shadow-sm ring-2 ring-purple-400/20' 
-                  : 'bg-white border-slate-200 hover:border-purple-300 hover:shadow-md'
-              }`}
-            >
-              <div className="w-10 h-10 rounded-xl bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-600 mb-3 group-hover:scale-105 transition-all">
-                <QrCode className="w-5 h-5" />
-              </div>
-              <h4 className="font-bold text-slate-900 text-sm">จัดการข้อมูล & QR Code</h4>
-              <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">เพิ่ม แก้ไข พิมพ์ป้าย QR Code</p>
-            </div>
-
-            <div 
-              onClick={() => setActiveTab('damaged')}
-              className={`p-5 rounded-2xl border transition-all cursor-pointer group ${
-                activeTab === 'damaged' 
-                  ? 'bg-rose-50/50 border-rose-400 shadow-sm ring-2 ring-rose-400/20' 
-                  : 'bg-white border-slate-200 hover:border-rose-300 hover:shadow-md'
-              }`}
-            >
-              <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600 mb-3 group-hover:scale-105 transition-all">
-                <AlertOctagon className="w-5 h-5" />
-              </div>
-              <h4 className="font-bold text-slate-900 text-sm">แจ้งชำรุด / เกินกำหนด</h4>
-              <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">ติดตามรายการเสียหาย/เลยกำหนด</p>
-            </div>
-          </div>
-
           {/* Section Panels ตามแท็บที่เลือก */}
-          {activeTab === 'approvals' && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
-              <div className="w-16 h-16 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-4 border border-blue-100">
-                <CheckSquare className="w-8 h-8" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900">ระบบอนุมัติคำขอยืม (Approval System)</h3>
-              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
-                โมดูลตรวจสอบและอนุมัติ/ปฏิเสธรายการยืมจากนักศึกษา พร้อมสำหรับการพัฒนาตารางรายการคำขอในขั้นตอนถัดไป
-              </p>
-            </div>
-          )}
+          {activeTab === 'approvals' && <BorrowApprovalView currentUser={user} />}
 
           {activeTab === 'handover' && (
             <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">

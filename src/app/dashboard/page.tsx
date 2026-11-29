@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import PolicySettingsView from '@/components/PolicySettingsView';
 import EquipmentManagementView from '@/components/EquipmentManagementView';
+import EquipmentReservationView from '@/components/EquipmentReservationView';
 
 export default function UserDashboard() {
   const router = useRouter();
@@ -358,107 +359,10 @@ export default function UserDashboard() {
 
         {/* Content Body */}
         <main className="p-6 sm:p-8 flex-1 space-y-6">
-          {/* Quick Selection Cards (3 การ์ดฟังก์ชันหลักของผู้ใช้) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-            {/* 1. จองและยื่นคำขอยืมล่วงหน้า */}
-            <div 
-              onClick={() => setActiveTab('reserve')}
-              className={`p-6 rounded-2xl border transition-all cursor-pointer group ${
-                activeTab === 'reserve'
-                  ? 'bg-blue-50/50 border-blue-400 shadow-sm ring-2 ring-blue-400/20'
-                  : 'bg-white border-slate-200 hover:border-blue-300 hover:shadow-md'
-              }`}
-            >
-              <div className="w-12 h-12 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 mb-4 group-hover:scale-105 transition-all">
-                <Calendar className="w-6 h-6" />
-              </div>
-              <h4 className="font-bold text-slate-900 text-base">จองและยื่นคำขอยืมล่วงหน้า</h4>
-              <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">กำหนดช่วงวัน-เวลาที่ต้องการรับและส่งคืน</p>
-            </div>
-
-            {/* 2. การคืนอุปกรณ์ (เพิ่มใหม่) */}
-            <div 
-              onClick={() => setActiveTab('return')}
-              className={`p-6 rounded-2xl border transition-all cursor-pointer group ${
-                activeTab === 'return'
-                  ? 'bg-blue-50/50 border-blue-400 shadow-sm ring-2 ring-blue-400/20'
-                  : 'bg-white border-slate-200 hover:border-blue-300 hover:shadow-md'
-              }`}
-            >
-              <div className="w-12 h-12 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 mb-4 group-hover:scale-105 transition-all">
-                <RotateCcw className="w-6 h-6" />
-              </div>
-              <h4 className="font-bold text-slate-900 text-base">การคืนอุปกรณ์</h4>
-              <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">ยื่นคำขอส่งคืน หรือสแกน QR เพื่อคืนอุปกรณ์เข้าแล็บ</p>
-            </div>
-
-            {/* 3. แจ้งอุปกรณ์ชำรุด/มีปัญหา */}
-            <div 
-              onClick={() => setActiveTab('report')}
-              className={`p-6 rounded-2xl border transition-all cursor-pointer group ${
-                activeTab === 'report'
-                  ? 'bg-rose-50/50 border-rose-400 shadow-sm ring-2 ring-rose-400/20'
-                  : 'bg-white border-slate-200 hover:border-rose-300 hover:shadow-md'
-              }`}
-            >
-              <div className="w-12 h-12 rounded-xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600 mb-4 group-hover:scale-105 transition-all">
-                <AlertTriangle className="w-6 h-6" />
-              </div>
-              <h4 className="font-bold text-slate-900 text-base">แจ้งอุปกรณ์ชำรุด/มีปัญหา</h4>
-              <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">แจ้งเตือนเจ้าหน้าที่เมื่อเกิดปัญหาระหว่างใช้งาน</p>
-            </div>
-          </div>
-
-          {/* สรุปสถานะการยืมของนักศึกษา */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2">
-            <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">อุปกรณ์ที่กำลังยืม</span>
-                <div className="p-2 rounded-lg bg-blue-50 text-blue-600">
-                  <Package className="w-4 h-4" />
-                </div>
-              </div>
-              <p className="text-3xl font-black text-slate-900 mt-3">0</p>
-              <p className="text-xs text-slate-400 mt-1 font-medium">ไม่มีรายการที่ต้องส่งคืนวันนี้</p>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">คำขอที่รออนุมัติ</span>
-                <div className="p-2 rounded-lg bg-amber-50 text-amber-600">
-                  <Clock className="w-4 h-4" />
-                </div>
-              </div>
-              <p className="text-3xl font-black text-slate-900 mt-3">0</p>
-              <p className="text-xs text-slate-400 mt-1 font-medium">เจ้าหน้าที่จะตรวจสอบคำขอภายใน 24 ชม.</p>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">ประวัติการยืมทั้งหมด</span>
-                <div className="p-2 rounded-lg bg-emerald-50 text-emerald-600">
-                  <CheckCircle className="w-4 h-4" />
-                </div>
-              </div>
-              <p className="text-3xl font-black text-slate-900 mt-3">0</p>
-              <p className="text-xs text-slate-400 mt-1 font-medium">ประวัติการคืนตรงเวลา 100%</p>
-            </div>
-          </div>
-
           {/* Section Detail View ตามแท็บที่เลือก */}
 
-          {/* แท็บ: จองยืมอุปกรณ์ */}
-          {activeTab === 'reserve' && (
-            <div className="bg-white rounded-3xl border border-slate-200 p-8 shadow-xs text-center py-14">
-              <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-4 border border-blue-100">
-                <Calendar className="w-7 h-7" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900">ฟอร์มจองและยื่นคำขอยืมล่วงหน้า</h3>
-              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1.5 leading-relaxed">
-                เลือกอุปกรณ์ที่ต้องการ พร้อมระบุช่วงวันและเวลาที่ต้องการรับ-ส่งคืน
-              </p>
-            </div>
-          )}
+          {/* แท็บ: จองยืมอุปกรณ์ (ออกแบบตาม Mockup: รายการยืม/เบิกอุปกรณ์) */}
+          {activeTab === 'reserve' && <EquipmentReservationView currentUser={user} />}
 
           {/* แท็บ: การคืนอุปกรณ์ (สร้าง UI สวยงามตามระบบ FabLab) */}
           {activeTab === 'return' && (

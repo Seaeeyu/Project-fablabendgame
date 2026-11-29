@@ -1,0 +1,1040 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { 
+  CheckSquare, CheckCircle2, XCircle, AlertCircle, Clock, 
+  Calendar, Search, Filter, RefreshCw, Eye, User, Phone, 
+  Building, Package, Box, Boxes, ArrowRight, MessageSquare, 
+  Send, ShieldAlert, Sparkles, X, ChevronRight, FileText, Check
+} from 'lucide-react';
+import { BorrowRequestRecord, BorrowRequestItemDetail } from './EquipmentReservationView';
+
+interface BorrowApprovalViewProps {
+  currentUser?: any;
+}
+
+export default function BorrowApprovalView({ currentUser }: BorrowApprovalViewProps) {
+  const [requests, setRequests] = useState<BorrowRequestRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'BORROWED' | 'RETURNED'>('PENDING');
+
+  // Modal Action States
+  const [selectedRequest, setSelectedRequest] = useState<BorrowRequestRecord | null>(null);
+  const [approveModalItem, setApproveModalItem] = useState<BorrowRequestRecord | null>(null);
+  const [rejectModalItem, setRejectModalItem] = useState<BorrowRequestRecord | null>(null);
+  const [adminNote, setAdminNote] = useState('');
+  const [submittingAction, setSubmittingAction] = useState(false);
+  const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  // Fetch Requests from API
+  const fetchRequests = async (showRefreshAnimation = false) => {
+    try {
+      if (showRefreshAnimation) setRefreshing(true);
+      else setLoading(true);
+
+      const statusParam = statusFilter === 'ALL' ? '' : `&status=${statusFilter}`;
+      const searchParam = search.trim() ? `&search=${encodeURIComponent(search.trim())}` : '';
+      const res = await fetch(`/api/borrow?t=${Date.now()}${statusParam}${searchParam}`, {
+        cache: 'no-store'
+      });
+      const data = await res.json();
+      if (data.requests) {
+        setRequests(data.requests);
+      }
+    } catch (err) {
+      console.error('Failed to fetch borrow requests:', err);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchRequests();
+  }, [statusFilter]);
+
+  // Debounced Search
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchRequests();
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  // Calculate quick stats across all requests
+  const pendingCount = requests.filter(r => r.status === 'PENDING').length;
+  const approvedCount = requests.filter(r => r.status === 'APPROVED').length;
+  const rejectedCount = requests.filter(r => r.status === 'REJECTED').length;
+  const borrowedCount = requests.filter(r => r.status === 'BORROWED').length;
+
+  // Handle Approve Request
+  const handleConfirmApprove = async () => {
+    if (!approveModalItem) return;
+    setSubmittingAction(true);
+
+    try {
+      const res = await fetch('/api/borrow', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'APPROVE',
+          request_id: approveModalItem.id,
+          admin_note: adminNote.trim() || 'อนุมัติการยืมเรียบร้อยแล้ว นักศึกษาสามารถมารับอุปกรณ์ได้ตามวันเวลาที่นัดหมาย',
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'ไม่สามารถอนุมัติคำขอได้');
+
+      setNotification({
+        type: 'success',
+        message: `อนุมัติคำขอ "${approveModalItem.title || approveModalItem.request_no}" เรียบร้อยแล้ว`,
+      });
+      setApproveModalItem(null);
+      setAdminNote('');
+      fetchRequests(true);
+    } catch (err: any) {
+      setNotification({ type: 'error', message: err.message });
+    } finally {
+      setSubmittingAction(false);
+      setTimeout(() => setNotification(null), 5000);
+    }
+  };
+
+  // Handle Reject Request
+  const handleConfirmReject = async () => {
+    if (!rejectModalItem) return;
+    setSubmittingAction(true);
+
+    try {
+      const res = await fetch('/api/borrow', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'REJECT',
+          request_id: rejectModalItem.id,
+          admin_note: adminNote.trim() || 'เจ้าหน้าที่ไม่อนุมัติคำขอ',
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'ไม่สามารถปฏิเสธคำขอได้');
+
+      setNotification({
+        type: 'success',
+        message: `ปฏิเสธคำขอ "${rejectModalItem.title || rejectModalItem.request_no}" และคืนสต็อกเข้าสู่ระบบแล้ว`,
+      });
+      setRejectModalItem(null);
+      setAdminNote('');
+      fetchRequests(true);
+    } catch (err: any) {
+      setNotification({ type: 'error', message: err.message });
+    } finally {
+      setSubmittingAction(false);
+      setTimeout(() => setNotification(null), 5000);
+    }
+  };
+
+  // Handle Handover (ส่งมอบอุปกรณ์)
+  const handleHandover = async (req: BorrowRequestRecord) => {
+    if (!confirm(`ยืนยันการส่งมอบอุปกรณ์ให้แก่ "${req.user_name}" (${req.user_student_id}) ?`)) return;
+    try {
+      const res = await fetch('/api/borrow', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'HANDOVER',
+          request_id: req.id,
+          admin_note: 'ส่งมอบอุปกรณ์ให้แก่นักศึกษาแล้ว',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'เกิดข้อผิดพลาดในการส่งมอบ');
+
+      setNotification({
+        type: 'success',
+        message: `บันทึกการส่งมอบอุปกรณ์สำหรับคำขอ "${req.request_no}" เรียบร้อยแล้ว`,
+      });
+      fetchRequests(true);
+    } catch (err: any) {
+      setNotification({ type: 'error', message: err.message });
+    } finally {
+      setTimeout(() => setNotification(null), 5000);
+    }
+  };
+
+  // Parse items_json
+  const parseItems = (jsonStr?: string): BorrowRequestItemDetail[] => {
+    if (!jsonStr) return [];
+    try {
+      const p = JSON.parse(jsonStr);
+      return Array.isArray(p) ? p : [];
+    } catch {
+      return [];
+    }
+  };
+
+  // Status Badge Helper
+  const renderStatusBadge = (status: string) => {
+    switch (status) {
+      case 'PENDING':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-amber-50 text-amber-700 border border-amber-200 shadow-2xs">
+            <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+            รอการอนุมัติ
+          </span>
+        );
+      case 'APPROVED':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs">
+            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+            อนุมัติแล้ว
+          </span>
+        );
+      case 'BORROWED':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-blue-50 text-blue-700 border border-blue-200 shadow-2xs">
+            <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
+            ส่งมอบแล้ว (กำลังยืม)
+          </span>
+        );
+      case 'RETURNED':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-slate-100 text-slate-700 border border-slate-200">
+            <span className="w-2 h-2 rounded-full bg-slate-400" />
+            คืนสำเร็จแล้ว
+          </span>
+        );
+      case 'REJECTED':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-rose-50 text-rose-700 border border-rose-200 shadow-2xs">
+            <span className="w-2 h-2 rounded-full bg-rose-500" />
+            ไม่อนุมัติ
+          </span>
+        );
+      default:
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">
+            {status}
+          </span>
+        );
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* 1. Header Title & Actions */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-500/20 shrink-0">
+              <CheckSquare className="w-5 h-5 stroke-[2.5]" />
+            </div>
+            <div>
+              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                อนุมัติคำขอยืมอุปกรณ์
+              </h2>
+              <p className="text-xs text-slate-500 font-medium mt-0.5">
+                ตรวจสอบความถูกต้อง ตารางเวลา และพิจารณาอนุมัติหรือไม่อนุมัติคำขอยืมจากนักศึกษา
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Sync Data Button */}
+        <button
+          type="button"
+          onClick={() => fetchRequests(true)}
+          disabled={refreshing}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 text-slate-700 hover:text-blue-700 text-xs sm:text-sm font-bold shadow-2xs transition-all cursor-pointer self-start sm:self-auto shrink-0"
+        >
+          <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin text-blue-600' : 'text-slate-500'}`} />
+          <span>{refreshing ? 'กำลังซิงค์ข้อมูล...' : 'ซิงค์ข้อมูลคำขอ'}</span>
+        </button>
+      </div>
+
+      {/* Notification Toast Banner */}
+      {notification && (
+        <div className={`p-4 rounded-2xl border text-xs sm:text-sm font-bold flex items-center gap-3 shadow-xs animate-in fade-in slide-in-from-top-2 ${
+          notification.type === 'success' 
+            ? 'bg-emerald-50 border-emerald-200 text-emerald-800' 
+            : 'bg-rose-50 border-rose-200 text-rose-800'
+        }`}>
+          {notification.type === 'success' ? (
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+          ) : (
+            <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+          )}
+          <span>{notification.message}</span>
+        </div>
+      )}
+
+      {/* 2. KPI Summary Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Card 1: รออนุมัติ (Pending) */}
+        <div 
+          onClick={() => setStatusFilter('PENDING')}
+          className={`p-5 rounded-3xl border transition-all cursor-pointer group ${
+            statusFilter === 'PENDING'
+              ? 'bg-amber-50/70 border-amber-300 shadow-sm ring-2 ring-amber-400/20'
+              : 'bg-white border-slate-200 hover:border-amber-300 hover:shadow-xs'
+          }`}
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-black text-amber-700 uppercase tracking-wider">
+              รอการอนุมัติ
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center font-bold">
+              <Clock className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-2xl sm:text-3xl font-black text-slate-900">
+              {pendingCount}
+            </span>
+            <span className="text-xs text-slate-500 font-bold">รายการ</span>
+          </div>
+          <p className="text-[11px] text-amber-600 font-medium mt-1">
+            {pendingCount > 0 ? '• มีคำขอที่ต้องตรวจสอบ' : 'ไม่มีคำขอค้างรอ'}
+          </p>
+        </div>
+
+        {/* Card 2: อนุมัติแล้ว (Approved) */}
+        <div 
+          onClick={() => setStatusFilter('APPROVED')}
+          className={`p-5 rounded-3xl border transition-all cursor-pointer group ${
+            statusFilter === 'APPROVED'
+              ? 'bg-emerald-50/70 border-emerald-300 shadow-sm ring-2 ring-emerald-400/20'
+              : 'bg-white border-slate-200 hover:border-emerald-300 hover:shadow-xs'
+          }`}
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-black text-emerald-700 uppercase tracking-wider">
+              อนุมัติแล้ว
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center font-bold">
+              <CheckCircle2 className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-2xl sm:text-3xl font-black text-slate-900">
+              {approvedCount}
+            </span>
+            <span className="text-xs text-slate-500 font-bold">รายการ</span>
+          </div>
+          <p className="text-[11px] text-slate-400 font-medium mt-1">รอนักศึกษามารับอุปกรณ์</p>
+        </div>
+
+        {/* Card 3: กำลังยืมอยู่ (Borrowed) */}
+        <div 
+          onClick={() => setStatusFilter('BORROWED')}
+          className={`p-5 rounded-3xl border transition-all cursor-pointer group ${
+            statusFilter === 'BORROWED'
+              ? 'bg-blue-50/70 border-blue-300 shadow-sm ring-2 ring-blue-400/20'
+              : 'bg-white border-slate-200 hover:border-blue-300 hover:shadow-xs'
+          }`}
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-black text-blue-700 uppercase tracking-wider">
+              ส่งมอบแล้ว (กำลังยืม)
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center font-bold">
+              <Package className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-2xl sm:text-3xl font-black text-slate-900">
+              {borrowedCount}
+            </span>
+            <span className="text-xs text-slate-500 font-bold">รายการ</span>
+          </div>
+          <p className="text-[11px] text-slate-400 font-medium mt-1">อุปกรณ์อยู่ในมือนักศึกษา</p>
+        </div>
+
+        {/* Card 4: ไม่อนุมัติ (Rejected) */}
+        <div 
+          onClick={() => setStatusFilter('REJECTED')}
+          className={`p-5 rounded-3xl border transition-all cursor-pointer group ${
+            statusFilter === 'REJECTED'
+              ? 'bg-rose-50/70 border-rose-300 shadow-sm ring-2 ring-rose-400/20'
+              : 'bg-white border-slate-200 hover:border-rose-300 hover:shadow-xs'
+          }`}
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-black text-rose-700 uppercase tracking-wider">
+              ไม่อนุมัติ
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center font-bold">
+              <XCircle className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-2xl sm:text-3xl font-black text-slate-900">
+              {rejectedCount}
+            </span>
+            <span className="text-xs text-slate-500 font-bold">รายการ</span>
+          </div>
+          <p className="text-[11px] text-slate-400 font-medium mt-1">คืนสต็อกเข้าคลังแล้ว</p>
+        </div>
+      </div>
+
+      {/* 3. Search & Status Filter Row */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        {/* Search Bar */}
+        <div className="relative flex-1 max-w-md">
+          <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+            <Search className="w-4 h-4" />
+          </div>
+          <input
+            type="text"
+            placeholder="ค้นหาชื่อรายการ, รหัสคำขอ, ชื่อนักศึกษา, หรืออุปกรณ์..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full pl-11 pr-10 py-3 bg-white border border-slate-200 rounded-2xl text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-xs transition-all"
+          />
+          {search && (
+            <button
+              onClick={() => setSearch('')}
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        {/* Filter Tabs */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full">
+          <button
+            type="button"
+            onClick={() => setStatusFilter('PENDING')}
+            className={`px-4 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+              statusFilter === 'PENDING'
+                ? 'bg-amber-500 text-white shadow-sm'
+                : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+            }`}
+          >
+            <Clock className="w-3.5 h-3.5" />
+            <span>รอการอนุมัติ</span>
+            {pendingCount > 0 && (
+              <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+                statusFilter === 'PENDING' ? 'bg-amber-700 text-white' : 'bg-amber-100 text-amber-800'
+              }`}>
+                {pendingCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter('APPROVED')}
+            className={`px-4 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+              statusFilter === 'APPROVED'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+            }`}
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>อนุมัติแล้ว</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter('BORROWED')}
+            className={`px-4 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+              statusFilter === 'BORROWED'
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+            }`}
+          >
+            <Package className="w-3.5 h-3.5" />
+            <span>กำลังยืม</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter('REJECTED')}
+            className={`px-4 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+              statusFilter === 'REJECTED'
+                ? 'bg-rose-600 text-white shadow-sm'
+                : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+            }`}
+          >
+            <XCircle className="w-3.5 h-3.5" />
+            <span>ไม่อนุมัติ</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter('ALL')}
+            className={`px-4 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
+              statusFilter === 'ALL'
+                ? 'bg-slate-800 text-white shadow-sm'
+                : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+            }`}
+          >
+            ทั้งหมด
+          </button>
+        </div>
+      </div>
+
+      {/* 4. Requests Approval Table */}
+      <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-slate-100 text-xs font-black text-slate-700 bg-slate-50/70">
+                <th className="px-6 py-5">ชื่อรายการ / คำขอ</th>
+                <th className="px-6 py-5">ผู้ยื่นคำขอ</th>
+                <th className="px-6 py-5">อุปกรณ์ที่ขอเบิก/ยืม</th>
+                <th className="px-6 py-5">วัน-เวลานัดรับ & ส่งคืน</th>
+                <th className="px-6 py-5 text-center">สถานะ</th>
+                <th className="px-6 py-5 text-center min-w-[200px]">การจัดการของเจ้าหน้าที่</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
+              {loading && requests.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-20 text-center text-slate-400 font-medium">
+                    <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+                    <span>กำลังโหลดรายการคำขอยืม...</span>
+                  </td>
+                </tr>
+              ) : requests.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-20 text-center text-slate-400 font-medium">
+                    <div className="flex flex-col items-center justify-center">
+                      <div className="w-16 h-16 rounded-3xl bg-slate-100 flex items-center justify-center text-slate-400 mb-3 shadow-inner">
+                        <CheckSquare className="w-8 h-8" />
+                      </div>
+                      <p className="text-base font-extrabold text-slate-700">ไม่พบรายการคำขอยืม</p>
+                      <p className="text-xs text-slate-400 font-medium mt-1">
+                        {statusFilter === 'PENDING'
+                          ? 'ยอดเยี่ยม! ไม่มีรายการคำขอที่รอการอนุมัติในขณะนี้'
+                          : 'ไม่พบรายการคำขอที่ตรงกับเงื่อนไขการค้นหา'}
+                      </p>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                requests.map((req) => {
+                  const items = parseItems(req.items_json);
+                  const isPending = req.status === 'PENDING';
+                  const isApproved = req.status === 'APPROVED';
+
+                  return (
+                    <tr 
+                      key={req.id} 
+                      className={`transition-colors group hover:bg-slate-50/80 ${
+                        isPending ? 'bg-amber-50/20' : ''
+                      }`}
+                    >
+                      {/* ชื่อรายการ & รหัสคำขอ */}
+                      <td className="px-6 py-4.5">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-black text-slate-900 text-sm sm:text-base group-hover:text-blue-600 transition-colors">
+                              {req.title || req.equipment_name || 'รายการยืม/เบิกอุปกรณ์'}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-600 font-mono text-[11px] font-bold">
+                              {req.request_no}
+                            </span>
+                            <span className="text-[11px] text-slate-400">
+                              ยื่นเมื่อ {new Date(req.created_at).toLocaleDateString('th-TH', { dateStyle: 'short' })}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-500 truncate max-w-xs" title={req.purpose}>
+                            วัตถุประสงค์: {req.purpose}
+                          </p>
+                        </div>
+                      </td>
+
+                      {/* ข้อมูลผู้ยื่นคำขอ (นักศึกษา) */}
+                      <td className="px-6 py-4.5">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-1.5 font-extrabold text-slate-900 text-xs">
+                            <User className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                            <span>{req.user_name}</span>
+                          </div>
+                          <p className="text-[11px] font-mono text-slate-500 font-bold pl-5">
+                            {req.user_student_id}
+                          </p>
+                          {(req as any).user_phone && (
+                            <p className="text-[11px] text-slate-400 pl-5 flex items-center gap-1">
+                              <Phone className="w-3 h-3 text-slate-400" />
+                              <span>{(req as any).user_phone}</span>
+                            </p>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* รายการอุปกรณ์ที่ขอเบิก/ยืม */}
+                      <td className="px-6 py-4.5">
+                        {items.length > 0 ? (
+                          <div className="space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5 max-w-xs">
+                              {items.slice(0, 2).map((it, idx) => (
+                                <span
+                                  key={idx}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-50 border border-slate-200 text-slate-700"
+                                >
+                                  <span className="truncate max-w-[110px]">{it.name}</span>
+                                  <span className="text-blue-600 font-extrabold">x{it.quantity}</span>
+                                </span>
+                              ))}
+                              {items.length > 2 && (
+                                <span className="px-2 py-0.5 rounded-lg text-xs font-black bg-blue-50 text-blue-600 border border-blue-200">
+                                  +{items.length - 2} รายการ
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] font-bold text-slate-400">
+                              รวม {items.length} ชนิด (ทั้งหมด {req.quantity} ชิ้น)
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="text-xs font-bold text-slate-700">
+                            <span>{req.equipment_name}</span>
+                            <span className="text-blue-600 ml-1 font-extrabold">({req.quantity} ชิ้น)</span>
+                          </div>
+                        )}
+                      </td>
+
+                      {/* วันเวลานัดรับ & ส่งคืน */}
+                      <td className="px-6 py-4.5">
+                        <div className="space-y-1.5 text-xs font-bold text-slate-700">
+                          <div className="flex items-center gap-1.5 text-blue-700">
+                            <Clock className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                            <span>นัดรับ: {req.borrow_date || '-'}</span>
+                          </div>
+                          <div className="flex items-center gap-1.5 text-indigo-700">
+                            <Calendar className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                            <span>ส่งคืน: {req.return_date || '-'}</span>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* สถานะ */}
+                      <td className="px-6 py-4.5 text-center">
+                        {renderStatusBadge(req.status)}
+                      </td>
+
+                      {/* การจัดการของเจ้าหน้าที่ (Admin Actions) */}
+                      <td className="px-6 py-4.5 text-center">
+                        {isPending ? (
+                          <div className="flex items-center justify-center gap-2">
+                            {/* ปุ่มอนุมัติ */}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAdminNote('');
+                                setApproveModalItem(req);
+                              }}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-black shadow-sm shadow-emerald-500/20 transition-all cursor-pointer"
+                            >
+                              <Check className="w-3.5 h-3.5 stroke-[3]" />
+                              <span>อนุมัติ</span>
+                            </button>
+
+                            {/* ปุ่มไม่อนุมัติ */}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAdminNote('');
+                                setRejectModalItem(req);
+                              }}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 active:scale-95 text-xs font-black transition-all cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5 stroke-[3]" />
+                              <span>ไม่อนุมัติ</span>
+                            </button>
+
+                            {/* ปุ่มดูรายละเอียด */}
+                            <button
+                              type="button"
+                              onClick={() => setSelectedRequest(req)}
+                              title="ดูรายละเอียดฉบับเต็ม"
+                              className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                          </div>
+                        ) : isApproved ? (
+                          <div className="flex items-center justify-center gap-2">
+                            {/* ปุ่มส่งมอบอุปกรณ์ */}
+                            <button
+                              type="button"
+                              onClick={() => handleHandover(req)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-sm transition-all cursor-pointer"
+                            >
+                              <Package className="w-3.5 h-3.5" />
+                              <span>ส่งมอบอุปกรณ์</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setSelectedRequest(req)}
+                              title="ดูรายละเอียดฉบับเต็ม"
+                              className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedRequest(req)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5 text-slate-500" />
+                            <span>ดูข้อมูล</span>
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* 5. MODAL: ยืนยันการอนุมัติคำขอ (Approve Modal) */}
+      {approveModalItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="relative bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden">
+            <div className="h-2 bg-gradient-to-r from-emerald-500 to-teal-500" />
+            
+            <div className="p-6">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mb-4">
+                <CheckCircle2 className="w-7 h-7" />
+              </div>
+
+              <h3 className="text-lg font-black text-slate-900">
+                ยืนยันการอนุมัติคำขอยืมอุปกรณ์
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">
+                โปรดตรวจสอบข้อมูลก่อนยืนยันการอนุมัติเพื่อแจ้งเตือนนักศึกษา
+              </p>
+
+              {/* สรุปข้อมูลคำขอ */}
+              <div className="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-slate-500 font-bold">ชื่อรายการ:</span>
+                  <span className="font-extrabold text-slate-900">{approveModalItem.title || approveModalItem.request_no}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500 font-bold">ผู้ยื่นคำขอ:</span>
+                  <span className="font-extrabold text-slate-900">{approveModalItem.user_name} ({approveModalItem.user_student_id})</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500 font-bold">วัน-เวลานัดรับ:</span>
+                  <span className="font-extrabold text-blue-700">{approveModalItem.borrow_date || '-'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500 font-bold">จำนวนอุปกรณ์:</span>
+                  <span className="font-extrabold text-slate-900">{approveModalItem.quantity} ชิ้น</span>
+                </div>
+              </div>
+
+              {/* ข้อความบันทึกของเจ้าหน้าที่ (Admin Note) */}
+              <div className="mt-4">
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  ข้อความบันทึก/คำแนะนำแก่นักศึกษา (ไม่บังคับ):
+                </label>
+                <textarea
+                  rows={2}
+                  value={adminNote}
+                  onChange={(e) => setAdminNote(e.target.value)}
+                  placeholder="เช่น มารับอุปกรณ์ได้ที่เคาน์เตอร์ FabLab ชั้น 2 พร้อมบัตรนักศึกษา..."
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white resize-none"
+                />
+              </div>
+
+              {/* Action Buttons */}
+              <div className="mt-6 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setApproveModalItem(null)}
+                  disabled={submittingAction}
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all cursor-pointer"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmApprove}
+                  disabled={submittingAction}
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-md shadow-emerald-500/25 transition-all cursor-pointer"
+                >
+                  <Check className="w-4 h-4 stroke-[3]" />
+                  <span>{submittingAction ? 'กำลังบันทึก...' : 'ยืนยันอนุมัติคำขอ'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 6. MODAL: ปฏิเสธคำขอ (Reject Modal) */}
+      {rejectModalItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="relative bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden">
+            <div className="h-2 bg-rose-600" />
+            
+            <div className="p-6">
+              <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center mb-4">
+                <XCircle className="w-7 h-7" />
+              </div>
+
+              <h3 className="text-lg font-black text-slate-900">
+                ไม่อนุมัติคำขอยืมอุปกรณ์
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">
+                การไม่อนุมัติจะยกเลิกคำขอนี้ และคืนจำนวนคงเหลือของอุปกรณ์กลับเข้าสู่ระบบทันที
+              </p>
+
+              {/* สรุปข้อมูลคำขอ */}
+              <div className="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-slate-500 font-bold">ชื่อรายการ:</span>
+                  <span className="font-extrabold text-slate-900">{rejectModalItem.title || rejectModalItem.request_no}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500 font-bold">ผู้ยื่นคำขอ:</span>
+                  <span className="font-extrabold text-slate-900">{rejectModalItem.user_name} ({rejectModalItem.user_student_id})</span>
+                </div>
+              </div>
+
+              {/* ระบุเหตุผลที่ไม่อนุมัติ */}
+              <div className="mt-4">
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  ระบุเหตุผลที่ไม่อนุมัติ <span className="text-rose-500">*</span>:
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={adminNote}
+                  onChange={(e) => setAdminNote(e.target.value)}
+                  placeholder="เช่น อุปกรณ์ชนิดนี้อยู่ระหว่างซ่อมบำรุง, ตารางเวลาใช้งานชนกับรายวิชาหลัก..."
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:bg-white resize-none"
+                />
+              </div>
+
+              {/* Action Buttons */}
+              <div className="mt-6 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setRejectModalItem(null)}
+                  disabled={submittingAction}
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all cursor-pointer"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmReject}
+                  disabled={submittingAction}
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-md shadow-rose-500/25 transition-all cursor-pointer"
+                >
+                  <X className="w-4 h-4 stroke-[3]" />
+                  <span>{submittingAction ? 'กำลังบันทึก...' : 'ยืนยันไม่อนุมัติ'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 7. MODAL: ดูรายละเอียดคำขอฉบับเต็ม (Detail Modal) */}
+      {selectedRequest && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="relative bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="h-2 bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 shrink-0" />
+            
+            {/* Header */}
+            <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70 shrink-0">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <h3 className="text-lg font-black text-slate-900">
+                    {selectedRequest.title || selectedRequest.equipment_name || 'รายละเอียดคำขอยืม'}
+                  </h3>
+                  {renderStatusBadge(selectedRequest.status)}
+                </div>
+                <div className="flex items-center gap-2 text-xs text-slate-500 font-mono font-bold">
+                  <span>{selectedRequest.request_no}</span>
+                  <span>•</span>
+                  <span className="font-sans font-medium">ยื่นคำขอเมื่อ {new Date(selectedRequest.created_at).toLocaleDateString('th-TH', { dateStyle: 'medium' })}</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedRequest(null)}
+                className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Content */}
+            <div className="p-6 overflow-y-auto space-y-5 text-xs text-slate-700">
+              {/* ข้อมูลวันเวลา */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-2xl bg-blue-50/60 border border-blue-100 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                    <Clock className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <span className="text-[11px] font-bold text-slate-500">วัน-เวลานัดรับอุปกรณ์</span>
+                    <p className="text-sm font-extrabold text-blue-900">{selectedRequest.borrow_date || '-'}</p>
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-indigo-50/60 border border-indigo-100 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+                    <Calendar className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <span className="text-[11px] font-bold text-slate-500">วันที่กำหนดส่งคืน</span>
+                    <p className="text-sm font-extrabold text-indigo-900">{selectedRequest.return_date || '-'}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* ข้อมูลผู้ยื่นคำขอ */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider">ข้อมูลนักศึกษาผู้ยื่นคำขอ</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <span className="text-slate-500 font-bold block">ชื่อ-นามสกุล:</span>
+                    <span className="font-extrabold text-slate-900">{selectedRequest.user_name}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 font-bold block">รหัสนักศึกษา:</span>
+                    <span className="font-extrabold text-slate-900 font-mono">{selectedRequest.user_student_id}</span>
+                  </div>
+                  {(selectedRequest as any).user_department && (
+                    <div>
+                      <span className="text-slate-500 font-bold block">สาขาวิชา/ภาควิชา:</span>
+                      <span className="font-semibold text-slate-800">{(selectedRequest as any).user_department}</span>
+                    </div>
+                  )}
+                  {(selectedRequest as any).user_phone && (
+                    <div>
+                      <span className="text-slate-500 font-bold block">เบอร์โทรศัพท์:</span>
+                      <span className="font-semibold text-slate-800">{(selectedRequest as any).user_phone}</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-2 border-t border-slate-200">
+                  <span className="text-slate-500 font-bold block mb-1">วัตถุประสงค์การยืม:</span>
+                  <p className="p-3 rounded-xl bg-white border border-slate-200 text-xs text-slate-800">
+                    {selectedRequest.purpose}
+                  </p>
+                </div>
+
+                {selectedRequest.admin_note && (
+                  <div className="pt-2 border-t border-slate-200">
+                    <span className="text-amber-700 font-bold block mb-1">บันทึกของเจ้าหน้าที่:</span>
+                    <p className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium">
+                      {selectedRequest.admin_note}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* รายการอุปกรณ์ */}
+              <div>
+                <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider mb-2.5">
+                  รายการอุปกรณ์ในคำขอ ({selectedRequest.quantity} ชิ้น)
+                </h4>
+                <div className="divide-y divide-slate-100 border border-slate-200 rounded-2xl overflow-hidden bg-white">
+                  {(() => {
+                    const items = parseItems(selectedRequest.items_json);
+                    if (items.length === 0) {
+                      return (
+                        <div className="p-3.5 text-xs text-slate-700 font-bold flex justify-between">
+                          <span>{selectedRequest.equipment_name}</span>
+                          <span className="text-blue-600 font-black">{selectedRequest.quantity} ชิ้น</span>
+                        </div>
+                      );
+                    }
+                    return items.map((it, idx) => (
+                      <div key={idx} className="p-3 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden">
+                            {it.image_url ? (
+                              <img src={it.image_url} alt={it.name} className="w-full h-full object-cover" />
+                            ) : (
+                              <Package className="w-5 h-5 text-slate-400" />
+                            )}
+                          </div>
+                          <div>
+                            <p className="font-extrabold text-slate-900 text-xs">{it.name}</p>
+                            <div className="flex items-center gap-2 text-[10px] text-slate-500 font-medium">
+                              <span>รหัส: {it.code || '-'}</span>
+                              {it.item_type && (
+                                <span className="px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 font-bold">
+                                  {it.item_type}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="text-xs font-black text-blue-600">
+                          {it.quantity} {it.unit || 'ชิ้น'}
+                        </span>
+                      </div>
+                    ));
+                  })()}
+                </div>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between shrink-0">
+              <div>
+                {selectedRequest.status === 'PENDING' && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedRequest(null);
+                        setApproveModalItem(selectedRequest);
+                      }}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm transition-all cursor-pointer"
+                    >
+                      อนุมัติคำขอ
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedRequest(null);
+                        setRejectModalItem(selectedRequest);
+                      }}
+                      className="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-black transition-all cursor-pointer"
+                    >
+                      ไม่อนุมัติ
+                    </button>
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedRequest(null)}
+                className="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shadow-sm transition-all cursor-pointer"
+              >
+                ปิดหน้าต่าง
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

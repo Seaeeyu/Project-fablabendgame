@@ -6,16 +6,18 @@ import {
   Edit3, Trash2, ChevronLeft, ChevronRight, 
   CheckCircle2, AlertCircle, Package, Scan, Eye,
   Sparkles, Layers, Clock, AlertTriangle, ShieldCheck,
-  Check, ArrowRight, BarChart3, Wrench, X
+  Check, ArrowRight, BarChart3, Wrench, X, Box, Boxes
 } from 'lucide-react';
 import EquipmentModal, { EquipmentData } from './EquipmentModal';
 import EquipmentQRModal from './EquipmentQRModal';
+import EquipmentDetailModal from './EquipmentDetailModal';
 
 export default function EquipmentManagementView() {
   const [equipmentList, setEquipmentList] = useState<EquipmentData[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
+  const [selectedItemType, setSelectedItemType] = useState<'ALL' | 'ครุภัณฑ์' | 'เบิกจ่าย'>('ALL');
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
@@ -23,6 +25,9 @@ export default function EquipmentManagementView() {
   // Modal states
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<EquipmentData | null>(null);
+
+  // Detail Modal state
+  const [selectedItemForDetail, setSelectedItemForDetail] = useState<EquipmentData | null>(null);
 
   // QR Modal states
   const [isQRModalOpen, setIsQRModalOpen] = useState(false);
@@ -39,6 +44,7 @@ export default function EquipmentManagementView() {
         limit: '8',
         search: search.trim(),
         status: selectedStatus,
+        item_type: selectedItemType,
         t: String(Date.now()),
       });
 
@@ -55,7 +61,7 @@ export default function EquipmentManagementView() {
     } finally {
       setLoading(false);
     }
-  }, [currentPage, search, selectedStatus]);
+  }, [currentPage, search, selectedStatus, selectedItemType]);
 
   useEffect(() => {
     fetchEquipment();
@@ -224,7 +230,58 @@ export default function EquipmentManagementView() {
         </div>
       )}
 
-      {/* 2. Search Bar + Refresh (ตามภาพ Mockup) */}
+      {/* 2. แท็บแยกประเภท: ครุภัณฑ์ (1 ID = 1 อุปกรณ์) VS เบิกจ่าย (1 ID = หลายอุปกรณ์) */}
+      <div className="flex items-center gap-2 p-1.5 bg-slate-200/60 rounded-2xl w-fit flex-wrap">
+        <button
+          type="button"
+          onClick={() => { setSelectedItemType('ALL'); setCurrentPage(1); }}
+          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+            selectedItemType === 'ALL'
+              ? 'bg-white text-slate-900 shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          ทั้งหมด
+        </button>
+
+        <button
+          type="button"
+          onClick={() => { setSelectedItemType('ครุภัณฑ์'); setCurrentPage(1); }}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+            selectedItemType === 'ครุภัณฑ์'
+              ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-500/25'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <Box className="w-4 h-4" />
+          <span>ครุภัณฑ์</span>
+          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+            selectedItemType === 'ครุภัณฑ์' ? 'bg-white/20 text-white' : 'bg-slate-300 text-slate-700'
+          }`}>
+            1 ID = 1 ชิ้น (ต้องคืน)
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => { setSelectedItemType('เบิกจ่าย'); setCurrentPage(1); }}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+            selectedItemType === 'เบิกจ่าย'
+              ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <Boxes className="w-4 h-4" />
+          <span>วัสดุเบิกจ่าย</span>
+          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+            selectedItemType === 'เบิกจ่าย' ? 'bg-white/20 text-white' : 'bg-slate-300 text-slate-700'
+          }`}>
+            1 ID = หลายชิ้น (คุมสต็อก)
+          </span>
+        </button>
+      </div>
+
+      {/* 3. Search Bar + Refresh (ตามภาพ Mockup) */}
       <div className="bg-white/95 backdrop-blur-md rounded-2xl border border-slate-200/90 p-2 shadow-xs flex items-center gap-3">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -292,6 +349,7 @@ export default function EquipmentManagementView() {
             <thead>
               <tr className="border-b border-slate-100 text-[11px] font-extrabold text-slate-400 uppercase tracking-wider bg-slate-50/70">
                 <th className="px-6 py-4.5">ชื่ออุปกรณ์</th>
+                <th className="px-6 py-4.5">ประเภท</th>
                 <th className="px-6 py-4.5">รหัส</th>
                 <th className="px-6 py-4.5">หมวดหมู่</th>
                 <th className="px-6 py-4.5">คงเหลือ</th>
@@ -316,17 +374,30 @@ export default function EquipmentManagementView() {
               ) : (
                 equipmentList.map((item) => (
                   <tr key={item.id} className="hover:bg-blue-50/30 transition-colors group">
-                    {/* ชื่ออุปกรณ์ */}
+                    {/* ชื่ออุปกรณ์ (กดเพื่อดูรายละเอียดพร้อมรูปภาพขนาดใหญ่) */}
                     <td className="px-6 py-4">
-                      <div className="flex items-center gap-3.5">
-                        <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-slate-100 to-slate-50 border border-slate-200 flex items-center justify-center text-slate-600 shrink-0 shadow-2xs group-hover:border-blue-300 transition-colors">
-                          <Package className="w-5 h-5 text-slate-500 group-hover:text-blue-600 transition-colors" />
+                      <div 
+                        onClick={() => setSelectedItemForDetail(item)}
+                        className="flex items-center gap-4 cursor-pointer group/title"
+                        title="คลิกที่ชื่อเพื่อดูรายละเอียดอุปกรณ์"
+                      >
+                        <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-tr from-slate-100 to-slate-50 border border-slate-200 flex items-center justify-center text-slate-600 shrink-0 shadow-2xs group-hover/title:border-blue-500 group-hover/title:shadow-sm transition-all overflow-hidden">
+                          {item.image_url ? (
+                            <img
+                              src={item.image_url}
+                              alt={item.name}
+                              className="w-full h-full object-cover group-hover/title:scale-110 transition-transform duration-300"
+                            />
+                          ) : (
+                            <Package className="w-6 h-6 text-slate-400 group-hover/title:text-blue-600 transition-colors" />
+                          )}
                         </div>
                         <div>
-                          <p className="font-extrabold text-slate-900 group-hover:text-blue-600 transition-colors">
-                            {item.name}
+                          <p className="font-extrabold text-slate-900 text-sm sm:text-base group-hover/title:text-blue-600 transition-colors flex items-center gap-1.5">
+                            <span>{item.name}</span>
+                            <Eye className="w-3.5 h-3.5 text-blue-500 opacity-0 group-hover/title:opacity-100 transition-opacity" />
                           </p>
-                          <div className="flex items-center gap-2 mt-0.5">
+                          <div className="flex items-center gap-2 mt-1">
                             {item.location ? (
                               <>
                                 <span className="text-[11px] text-slate-400 font-normal">
@@ -339,6 +410,23 @@ export default function EquipmentManagementView() {
                           </div>
                         </div>
                       </div>
+                    </td>
+
+                    {/* ประเภท (ครุภัณฑ์ vs เบิกจ่าย) */}
+                    <td className="px-6 py-4">
+                      {item.item_type === 'ครุภัณฑ์' ? (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-indigo-50 text-indigo-700 border border-indigo-200 shadow-2xs">
+                          <Box className="w-3.5 h-3.5 text-indigo-600" />
+                          <span>ครุภัณฑ์</span>
+                          <span className="text-[10px] text-indigo-500 font-bold">(1 ID = 1 ชิ้น)</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-blue-50 text-blue-700 border border-blue-200 shadow-2xs">
+                          <Boxes className="w-3.5 h-3.5 text-blue-600" />
+                          <span>เบิกจ่าย</span>
+                          <span className="text-[10px] text-blue-500 font-bold">(หลายชิ้น)</span>
+                        </span>
+                      )}
                     </td>
 
                     {/* รหัส */}
@@ -362,21 +450,25 @@ export default function EquipmentManagementView() {
                           <span className={`font-black text-base ${item.available > 0 ? 'text-slate-900' : 'text-rose-600'}`}>
                             {item.available}
                           </span>
-                          <span className="text-xs text-slate-400 font-semibold">/ {item.quantity} {item.unit}</span>
+                          <span className="text-xs text-slate-400 font-semibold">
+                            {item.item_type === 'ครุภัณฑ์' ? 'ชิ้น (ประจำตัว)' : `/ ${item.quantity} ${item.unit}`}
+                          </span>
                         </div>
-                        {/* Progress Bar แสดงสัดส่วนคงเหลือ */}
-                        <div className="w-24 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                          <div
-                            style={{ width: `${Math.min(100, Math.round((item.available / item.quantity) * 100))}%` }}
-                            className={`h-full rounded-full ${
-                              item.available === 0 
-                                ? 'bg-rose-500' 
-                                : item.available <= 2 
-                                ? 'bg-amber-500' 
-                                : 'bg-emerald-500'
-                            }`}
-                          />
-                        </div>
+                        {/* Progress Bar เฉพาะรายการเบิกจ่ายที่คุมสต็อก */}
+                        {item.item_type !== 'ครุภัณฑ์' && (
+                          <div className="w-24 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div
+                              style={{ width: `${Math.min(100, Math.round((item.available / item.quantity) * 100))}%` }}
+                              className={`h-full rounded-full ${
+                                item.available === 0 
+                                  ? 'bg-rose-500' 
+                                  : item.available <= 2 
+                                  ? 'bg-amber-500' 
+                                  : 'bg-emerald-500'
+                              }`}
+                            />
+                          </div>
+                        )}
                       </div>
                     </td>
 
@@ -470,6 +562,17 @@ export default function EquipmentManagementView() {
           </div>
         </div>
       </div>
+
+      {/* Modal: แสดงรายละเอียดอุปกรณ์ พร้อมรูปภาพขนาดใหญ่ */}
+      <EquipmentDetailModal
+        isOpen={Boolean(selectedItemForDetail)}
+        onClose={() => setSelectedItemForDetail(null)}
+        equipment={selectedItemForDetail}
+        onEdit={(item) => {
+          setEditingItem(item);
+          setIsModalOpen(true);
+        }}
+      />
 
       {/* Modal: เพิ่ม / แก้ไข อุปกรณ์ */}
       <EquipmentModal

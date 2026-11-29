@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import PolicySettingsView from '@/components/PolicySettingsView';
 import EquipmentManagementView from '@/components/EquipmentManagementView';
+import EquipmentReservationView from '@/components/EquipmentReservationView';
+import BorrowApprovalView from '@/components/BorrowApprovalView';
 
 export default function SuperAdminDashboard() {
   const router = useRouter();
@@ -565,15 +567,7 @@ export default function SuperAdminDashboard() {
           {activeTab === 'policy' && <PolicySettingsView />}
 
           {/* TAB: อนุมัติคำขอยืม (Admin) */}
-          {activeTab === 'approvals' && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
-              <CheckSquare className="w-12 h-12 text-blue-500 mx-auto mb-3" />
-              <h3 className="text-lg font-bold text-slate-900">อนุมัติคำขอยืม (Approval System)</h3>
-              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
-                เข้าถึงระบบตรวจสอบและอนุมัติ/ปฏิเสธคำขอยืมอุปกรณ์จากนักศึกษาในฐานะ Super Admin
-              </p>
-            </div>
-          )}
+          {activeTab === 'approvals' && <BorrowApprovalView currentUser={user} />}
 
           {/* TAB: ส่งมอบ - รับคืน (Admin) */}
           {activeTab === 'handover' && (
@@ -612,15 +606,7 @@ export default function SuperAdminDashboard() {
           )}
 
           {/* TAB: จองยืมอุปกรณ์ (User) */}
-          {activeTab === 'user_reserve' && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
-              <Calendar className="w-12 h-12 text-indigo-500 mx-auto mb-3" />
-              <h3 className="text-lg font-bold text-slate-900">ระบบจองยืมอุปกรณ์ล่วงหน้า (User)</h3>
-              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
-                ทดสอบระบบการจองและระบุช่วงวัน-เวลาในการรับและคืนอุปกรณ์
-              </p>
-            </div>
-          )}
+          {activeTab === 'user_reserve' && <EquipmentReservationView currentUser={user} />}
 
           {/* TAB: การคืนอุปกรณ์ (User) */}
           {activeTab === 'user_return' && (

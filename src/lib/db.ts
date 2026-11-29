@@ -47,6 +47,7 @@ function initDB(db: Database.Database) {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       code TEXT UNIQUE NOT NULL,
       name TEXT NOT NULL,
+      item_type TEXT NOT NULL DEFAULT 'เบิกจ่าย',
       category TEXT NOT NULL DEFAULT 'วัสดุ',
       quantity INTEGER NOT NULL DEFAULT 1,
       available INTEGER NOT NULL DEFAULT 1,
@@ -54,7 +55,27 @@ function initDB(db: Database.Database) {
       location TEXT DEFAULT 'ตู้เก็บอุปกรณ์ A1',
       status TEXT CHECK(status IN ('AVAILABLE', 'BORROWED', 'DAMAGED', 'LOST', 'SUSPENDED')) NOT NULL DEFAULT 'AVAILABLE',
       description TEXT,
+      purchase_date TEXT,
       image_url TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS borrow_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      request_no TEXT UNIQUE NOT NULL,
+      user_id INTEGER,
+      user_name TEXT NOT NULL,
+      user_student_id TEXT NOT NULL,
+      equipment_id INTEGER NOT NULL,
+      equipment_code TEXT NOT NULL,
+      equipment_name TEXT NOT NULL,
+      quantity INTEGER NOT NULL DEFAULT 1,
+      borrow_date TEXT NOT NULL,
+      return_date TEXT NOT NULL,
+      purpose TEXT NOT NULL,
+      status TEXT CHECK(status IN ('PENDING', 'APPROVED', 'REJECTED', 'BORROWED', 'RETURNED')) NOT NULL DEFAULT 'PENDING',
+      admin_note TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
@@ -66,6 +87,47 @@ function initDB(db: Database.Database) {
   } catch {
     // Column already exists
   }
+
+  // Migration: Add item_type column if table existed without it
+  try {
+    db.prepare("ALTER TABLE equipment ADD COLUMN item_type TEXT DEFAULT 'เบิกจ่าย'").run();
+  } catch {
+    // Column already exists
+  }
+
+  // Migration: Add purchase_date column if table existed without it
+  try {
+    db.prepare("ALTER TABLE equipment ADD COLUMN purchase_date TEXT").run();
+  } catch {
+    // Column already exists
+  }
+
+  // Migration: Add title and items_json columns to borrow_requests
+  try {
+    db.prepare("ALTER TABLE borrow_requests ADD COLUMN title TEXT").run();
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.prepare("ALTER TABLE borrow_requests ADD COLUMN items_json TEXT").run();
+  } catch {
+    // Column already exists
+  }
+
+  // Create borrow_request_items table for normalized item tracking
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS borrow_request_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      request_id INTEGER NOT NULL,
+      equipment_id INTEGER NOT NULL,
+      equipment_code TEXT NOT NULL,
+      equipment_name TEXT NOT NULL,
+      quantity INTEGER NOT NULL DEFAULT 1,
+      unit TEXT DEFAULT 'ชิ้น',
+      item_type TEXT DEFAULT 'เบิกจ่าย',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
 
   // Update default accounts with raw_password for easy viewing
   const superAdmin = db.prepare('SELECT id, raw_password FROM users WHERE role = ?').get('SUPER_ADMIN') as any;
