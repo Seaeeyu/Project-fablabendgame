@@ -17,10 +17,11 @@ async function checkSuperAdmin() {
 // รายการหน้าจอเมนูทั้งหมดในระบบ FabLab
 export const DEFAULT_MENU_PERMISSIONS = {
   // เมนูของ User (นักศึกษา)
-  'user_catalog': { label: 'รายการอุปกรณ์ทั้งหมด (User)', roles: ['USER', 'ADMIN', 'SUPER_ADMIN'] },
   'user_reserve': { label: 'จองยืมอุปกรณ์ล่วงหน้า (User)', roles: ['USER', 'SUPER_ADMIN'] },
+  'user_return': { label: 'การคืนอุปกรณ์ (User)', roles: ['USER', 'SUPER_ADMIN'] },
   'user_history': { label: 'ประวัติการยืม-คืน (User)', roles: ['USER', 'SUPER_ADMIN'] },
   'user_report': { label: 'แจ้งอุปกรณ์ชำรุด/มีปัญหา (User)', roles: ['USER', 'ADMIN', 'SUPER_ADMIN'] },
+  'user_catalog': { label: 'รายการอุปกรณ์ทั้งหมด (User)', roles: ['ADMIN', 'SUPER_ADMIN'] },
 
   // เมนูของ Admin (เจ้าหน้าที่)
   'admin_approvals': { label: 'อนุมัติคำขอยืม (Admin)', roles: ['ADMIN', 'SUPER_ADMIN'] },
@@ -43,7 +44,16 @@ export async function GET() {
     let permissions = DEFAULT_MENU_PERMISSIONS;
     if (row && row.value) {
       try {
-        permissions = JSON.parse(row.value);
+        const parsed = JSON.parse(row.value);
+        // Ensure new keys like user_return exist even if old json is loaded
+        permissions = {
+          ...DEFAULT_MENU_PERMISSIONS,
+          ...parsed,
+        };
+        // Ensure user_return is initialized if missing in saved json
+        if (!permissions.user_return) {
+          permissions.user_return = DEFAULT_MENU_PERMISSIONS.user_return;
+        }
       } catch {
         // fallback
       }

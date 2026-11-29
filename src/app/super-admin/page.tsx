@@ -9,7 +9,7 @@ import {
   LayoutDashboard, Package, ShieldCheck, CheckCircle2,
   Clock, AlertTriangle, ArrowUpRight, CheckSquare, TrendingUp,
   Activity, Layers, CalendarDays, RefreshCw, Search, Calendar,
-  PackageCheck, QrCode, AlertOctagon
+  PackageCheck, QrCode, AlertOctagon, RotateCcw
 } from 'lucide-react';
 import PolicySettingsView from '@/components/PolicySettingsView';
 import EquipmentManagementView from '@/components/EquipmentManagementView';
@@ -27,7 +27,7 @@ export default function SuperAdminDashboard() {
     // เมนูของ Admin
     'approvals' | 'handover' | 'admin_equip' | 'damaged' |
     // เมนูของ User
-    'user_catalog' | 'user_reserve' | 'user_history' | 'user_report'
+    'user_catalog' | 'user_reserve' | 'user_return' | 'user_history' | 'user_report'
   >('dashboard');
 
   const loadPermissions = () => {
@@ -84,11 +84,12 @@ export default function SuperAdminDashboard() {
       damaged: 'admin_damaged',
       user_catalog: 'user_catalog',
       user_reserve: 'user_reserve',
+      user_return: 'user_return',
       user_history: 'user_history',
       user_report: 'user_report',
     };
     if (!canAccess(tabMap[activeTab])) {
-      const allTabs = ['dashboard', 'policy', 'approvals', 'handover', 'admin_equip', 'damaged', 'user_catalog', 'user_reserve', 'user_history', 'user_report'];
+      const allTabs = ['dashboard', 'policy', 'approvals', 'handover', 'admin_equip', 'damaged', 'user_catalog', 'user_reserve', 'user_return', 'user_history', 'user_report'];
       const available = allTabs.find((t) => canAccess(tabMap[t]));
       if (available) setActiveTab(available as any);
     }
@@ -235,7 +236,7 @@ export default function SuperAdminDashboard() {
           )}
 
           {/* หมวดหมู่: ฟังก์ชันผู้ใช้งาน (User Modules) */}
-          {(canAccess('user_catalog') || canAccess('user_reserve') || canAccess('user_history') || canAccess('user_report')) && (
+          {(canAccess('user_catalog') || canAccess('user_reserve') || canAccess('user_return') || canAccess('user_history') || canAccess('user_report')) && (
             <div className="pt-3 pb-1 border-t border-slate-100 my-1.5">
               <p className="px-3 py-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
                 งานผู้ใช้ทั่วไป (User)
@@ -270,6 +271,21 @@ export default function SuperAdminDashboard() {
             >
               <Calendar className="w-4 h-4 text-slate-800" />
               <span>จองยืมอุปกรณ์ (User)</span>
+            </button>
+          )}
+
+          {canAccess('user_return') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('user_return')}
+              className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'user_return'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <RotateCcw className="w-4 h-4 text-slate-800" />
+              <span>การคืนอุปกรณ์ (User)</span>
             </button>
           )}
 
@@ -602,6 +618,17 @@ export default function SuperAdminDashboard() {
               <h3 className="text-lg font-bold text-slate-900">ระบบจองยืมอุปกรณ์ล่วงหน้า (User)</h3>
               <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
                 ทดสอบระบบการจองและระบุช่วงวัน-เวลาในการรับและคืนอุปกรณ์
+              </p>
+            </div>
+          )}
+
+          {/* TAB: การคืนอุปกรณ์ (User) */}
+          {activeTab === 'user_return' && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
+              <RotateCcw className="w-12 h-12 text-blue-500 mx-auto mb-3" />
+              <h3 className="text-lg font-bold text-slate-900">ระบบการคืนอุปกรณ์ (มุมมองผู้ใช้)</h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
+                ทดสอบหน้าจอสำหรับนักศึกษายื่นคืนอุปกรณ์ หรือสแกน QR เพื่อนำส่งคืนห้องปฏิบัติการ
               </p>
             </div>
           )}
