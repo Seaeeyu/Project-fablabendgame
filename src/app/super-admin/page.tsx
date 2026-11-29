@@ -29,6 +29,15 @@ export default function SuperAdminDashboard() {
     'user_catalog' | 'user_reserve' | 'user_history' | 'user_report'
   >('dashboard');
 
+  const loadPermissions = () => {
+    fetch(`/api/settings/permissions?t=${Date.now()}`, { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.permissions) setPermissions(data.permissions);
+      })
+      .catch(() => {});
+  };
+
   useEffect(() => {
     fetch('/api/auth/me')
       .then((res) => {
@@ -47,12 +56,14 @@ export default function SuperAdminDashboard() {
         router.push('/login');
       });
 
-    fetch('/api/settings/permissions')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.permissions) setPermissions(data.permissions);
-      })
-      .catch(() => {});
+    loadPermissions();
+
+    window.addEventListener('focus', loadPermissions);
+    window.addEventListener('permissionsUpdated', loadPermissions);
+    return () => {
+      window.removeEventListener('focus', loadPermissions);
+      window.removeEventListener('permissionsUpdated', loadPermissions);
+    };
   }, [router]);
 
   const canAccess = (menuKey: string) => {

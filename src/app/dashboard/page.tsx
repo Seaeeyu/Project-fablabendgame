@@ -6,8 +6,9 @@ import Link from 'next/link';
 import { 
   LogOut, Wrench, Calendar, Clock, CheckCircle, Package, 
   ChevronDown, UserCircle2, Search, AlertTriangle, Layers,
-  CalendarDays, FileText
+  CalendarDays, FileText, CheckSquare, PackageCheck, QrCode, AlertOctagon, Sliders, LayoutDashboard
 } from 'lucide-react';
+import PolicySettingsView from '@/components/PolicySettingsView';
 
 export default function UserDashboard() {
   const router = useRouter();
@@ -15,7 +16,19 @@ export default function UserDashboard() {
   const [loading, setLoading] = useState(true);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [permissions, setPermissions] = useState<any>(null);
-  const [activeTab, setActiveTab] = useState<'catalog' | 'reserve' | 'history' | 'report'>('catalog');
+  const [activeTab, setActiveTab] = useState<
+    'catalog' | 'reserve' | 'history' | 'report' |
+    'approvals' | 'handover' | 'equipment' | 'damaged' | 'policy' | 'dashboard'
+  >('catalog');
+
+  const loadPermissions = () => {
+    fetch(`/api/settings/permissions?t=${Date.now()}`, { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.permissions) setPermissions(data.permissions);
+      })
+      .catch(() => {});
+  };
 
   useEffect(() => {
     fetch('/api/auth/me')
@@ -31,12 +44,14 @@ export default function UserDashboard() {
         router.push('/login');
       });
 
-    fetch('/api/settings/permissions')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.permissions) setPermissions(data.permissions);
-      })
-      .catch(() => {});
+    loadPermissions();
+
+    window.addEventListener('focus', loadPermissions);
+    window.addEventListener('permissionsUpdated', loadPermissions);
+    return () => {
+      window.removeEventListener('focus', loadPermissions);
+      window.removeEventListener('permissionsUpdated', loadPermissions);
+    };
   }, [router]);
 
   const canAccess = (menuKey: string) => {
@@ -52,9 +67,16 @@ export default function UserDashboard() {
       reserve: 'user_reserve',
       history: 'user_history',
       report: 'user_report',
+      approvals: 'admin_approvals',
+      handover: 'admin_handover',
+      equipment: 'admin_equipment',
+      damaged: 'admin_damaged',
+      policy: 'super_policy',
+      dashboard: 'super_dashboard',
     };
     if (!canAccess(tabMap[activeTab])) {
-      const available = (['catalog', 'reserve', 'history', 'report'] as const).find((t) => canAccess(tabMap[t]));
+      const allTabs = ['catalog', 'reserve', 'history', 'report', 'approvals', 'handover', 'equipment', 'damaged', 'policy', 'dashboard'] as const;
+      const available = allTabs.find((t) => canAccess(tabMap[t]));
       if (available) setActiveTab(available);
     }
   }, [permissions]);
@@ -164,6 +186,90 @@ export default function UserDashboard() {
                 <span>แจ้งอุปกรณ์ชำรุด</span>
               </button>
             </>
+          )}
+
+          {/* เมนูเพิ่มเติมที่ได้รับสิทธิ์ (เจ้าหน้าที่ / นโยบายระบบ) */}
+          {(canAccess('admin_approvals') || canAccess('admin_handover') || canAccess('admin_equipment') || canAccess('admin_damaged') || canAccess('super_policy')) && (
+            <div className="pt-3 pb-1 border-t border-slate-100 my-1.5">
+              <p className="px-3 py-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
+                เมนูที่ได้รับสิทธิ์เพิ่มเติม
+              </p>
+            </div>
+          )}
+
+          {canAccess('admin_approvals') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('approvals')}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'approvals'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <CheckSquare className="w-4 h-4 text-slate-800" />
+              <span>อนุมัติคำขอยืม</span>
+            </button>
+          )}
+
+          {canAccess('admin_handover') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('handover')}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'handover'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <PackageCheck className="w-4 h-4 text-slate-800" />
+              <span>ส่งมอบ - รับคืน</span>
+            </button>
+          )}
+
+          {canAccess('admin_equipment') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('equipment')}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'equipment'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <QrCode className="w-4 h-4 text-slate-800" />
+              <span>จัดการข้อมูล & QR Code</span>
+            </button>
+          )}
+
+          {canAccess('admin_damaged') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('damaged')}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'damaged'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <AlertOctagon className="w-4 h-4 text-slate-800" />
+              <span>แจ้งชำรุด / เกินกำหนด</span>
+            </button>
+          )}
+
+          {canAccess('super_policy') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('policy')}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'policy'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <Sliders className="w-4 h-4 text-slate-800" />
+              <span>นโยบายระบบ</span>
+            </button>
           )}
         </nav>
 

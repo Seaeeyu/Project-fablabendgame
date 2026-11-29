@@ -66,13 +66,16 @@ export default function MenuPermissionModal({ isOpen, onClose }: MenuPermissionM
       if (!res.ok) throw new Error(data.error);
 
       setMessage({ text: 'บันทึกการกำหนดสิทธิ์เข้าถึงหน้าจอเมนูเรียบร้อยแล้ว', type: 'success' });
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('permissionsUpdated'));
+      }
       setTimeout(() => {
         setMessage(null);
         onClose();
         if (typeof window !== 'undefined') {
           window.location.reload();
         }
-      }, 700);
+      }, 500);
     } catch (err: any) {
       setMessage({ text: err.message, type: 'error' });
     } finally {

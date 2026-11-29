@@ -7,8 +7,9 @@ import {
   LogOut, ShieldCheck, CheckSquare, PackageCheck, 
   AlertOctagon, QrCode, Wrench, Package,
   ChevronDown, UserCircle2, Clock, CheckCircle2, AlertTriangle, Layers,
-  Search, Calendar
+  Search, Calendar, Sliders, LayoutDashboard, Users
 } from 'lucide-react';
+import PolicySettingsView from '@/components/PolicySettingsView';
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -18,8 +19,18 @@ export default function AdminDashboard() {
   const [permissions, setPermissions] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<
     'approvals' | 'handover' | 'equipment' | 'damaged' | 
-    'catalog' | 'reserve' | 'history' | 'report'
+    'catalog' | 'reserve' | 'history' | 'report' |
+    'policy' | 'dashboard'
   >('approvals');
+
+  const loadPermissions = () => {
+    fetch(`/api/settings/permissions?t=${Date.now()}`, { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.permissions) setPermissions(data.permissions);
+      })
+      .catch(() => {});
+  };
 
   useEffect(() => {
     fetch('/api/auth/me')
@@ -39,12 +50,14 @@ export default function AdminDashboard() {
         router.push('/login');
       });
 
-    fetch('/api/settings/permissions')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.permissions) setPermissions(data.permissions);
-      })
-      .catch(() => {});
+    loadPermissions();
+
+    window.addEventListener('focus', loadPermissions);
+    window.addEventListener('permissionsUpdated', loadPermissions);
+    return () => {
+      window.removeEventListener('focus', loadPermissions);
+      window.removeEventListener('permissionsUpdated', loadPermissions);
+    };
   }, [router]);
 
   const canAccess = (menuKey: string) => {
@@ -64,9 +77,11 @@ export default function AdminDashboard() {
       reserve: 'user_reserve',
       history: 'user_history',
       report: 'user_report',
+      policy: 'super_policy',
+      dashboard: 'super_dashboard',
     };
     if (!canAccess(tabMap[activeTab])) {
-      const allTabs = ['approvals', 'handover', 'equipment', 'damaged', 'catalog', 'reserve', 'history', 'report'];
+      const allTabs = ['approvals', 'handover', 'equipment', 'damaged', 'policy', 'dashboard', 'catalog', 'reserve', 'history', 'report'];
       const available = allTabs.find((t) => canAccess(tabMap[t]));
       if (available) setActiveTab(available as any);
     }
@@ -170,11 +185,60 @@ export default function AdminDashboard() {
             </button>
           )}
 
-          {/* เมนูของผู้ใช้ (กรณีที่ Super Admin ให้สิทธิ์แก่ Admin เช่น รายการอุปกรณ์ หรือแจ้งชำรุด) */}
-          {(canAccess('user_catalog') || canAccess('user_report')) && (
+          {/* หมวดหมู่: การบริหารระบบ (หากได้รับสิทธิ์) */}
+          {(canAccess('super_dashboard') || canAccess('super_policy') || canAccess('super_roles')) && (
+            <div className="pt-2 pb-1 border-t border-slate-100 my-1.5">
+              <p className="px-3 py-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
+                การบริหารระบบ
+              </p>
+            </div>
+          )}
+
+          {canAccess('super_dashboard') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('dashboard')}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'dashboard'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <LayoutDashboard className="w-4 h-4 text-slate-800" />
+              <span>Dashboard ภาพรวม</span>
+            </button>
+          )}
+
+          {canAccess('super_policy') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('policy')}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'policy'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <Sliders className="w-4 h-4 text-slate-800" />
+              <span>นโยบายระบบ</span>
+            </button>
+          )}
+
+          {canAccess('super_roles') && (
+            <Link
+              href="/super-admin/users"
+              className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100 transition-all text-left cursor-pointer"
+            >
+              <Users className="w-4 h-4 text-slate-700" />
+              <span>จัดการสิทธิ์ผู้ใช้ (RBAC)</span>
+            </Link>
+          )}
+
+          {/* หมวดหมู่: เมนูของผู้ใช้ (กรณีที่ Super Admin ให้สิทธิ์แก่ Admin) */}
+          {(canAccess('user_catalog') || canAccess('user_reserve') || canAccess('user_history') || canAccess('user_report')) && (
             <div className="pt-3 pb-1 border-t border-slate-100 my-1.5">
               <p className="px-3 py-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
-                เมนูผู้ใช้งานที่ได้รับสิทธิ์
+                เมนูผู้ใช้งาน (User)
               </p>
             </div>
           )}
@@ -191,6 +255,36 @@ export default function AdminDashboard() {
             >
               <Search className="w-4 h-4 text-slate-800" />
               <span>รายการอุปกรณ์ (User)</span>
+            </button>
+          )}
+
+          {canAccess('user_reserve') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('reserve')}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'reserve'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <Calendar className="w-4 h-4 text-slate-800" />
+              <span>จองยืมอุปกรณ์ (User)</span>
+            </button>
+          )}
+
+          {canAccess('user_history') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('history')}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
+                activeTab === 'history'
+                  ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <Clock className="w-4 h-4 text-slate-800" />
+              <span>ประวัติการยืม-คืน (User)</span>
             </button>
           )}
 
@@ -371,6 +465,39 @@ export default function AdminDashboard() {
               <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
                 ติดตามรายการยืมที่เกินกำหนดส่ง และจัดการข้อมูลอุปกรณ์ที่ชำรุดหรือสูญหาย
               </p>
+            </div>
+          )}
+          {activeTab === 'policy' && <PolicySettingsView />}
+
+          {activeTab === 'catalog' && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
+              <Search className="w-12 h-12 text-blue-500 mx-auto mb-3" />
+              <h3 className="text-lg font-bold text-slate-900">รายการอุปกรณ์ในห้องปฏิบัติการ FabLab</h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">แสดงรายการอุปกรณ์ เครื่องมือ และสถานะความพร้อมใช้งาน</p>
+            </div>
+          )}
+
+          {activeTab === 'reserve' && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
+              <Calendar className="w-12 h-12 text-blue-500 mx-auto mb-3" />
+              <h3 className="text-lg font-bold text-slate-900">จองยืมอุปกรณ์</h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">ส่งคำขอจองอุปกรณ์ล่วงหน้า</p>
+            </div>
+          )}
+
+          {activeTab === 'history' && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
+              <Clock className="w-12 h-12 text-blue-500 mx-auto mb-3" />
+              <h3 className="text-lg font-bold text-slate-900">ประวัติการยืม-คืน</h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">ประวัติการทำรายการยืม-คืนอุปกรณ์</p>
+            </div>
+          )}
+
+          {activeTab === 'report' && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
+              <AlertTriangle className="w-12 h-12 text-amber-500 mx-auto mb-3" />
+              <h3 className="text-lg font-bold text-slate-900">แจ้งอุปกรณ์ชำรุด</h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">บันทึกแจ้งปัญหาหรือความเสียหายของอุปกรณ์</p>
             </div>
           )}
         </main>
