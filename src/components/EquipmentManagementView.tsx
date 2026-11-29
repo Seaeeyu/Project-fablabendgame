@@ -80,15 +80,6 @@ export default function EquipmentManagementView() {
     }
   };
 
-  // Quick statistics calculated from list
-  const stats = useMemo(() => {
-    const total = totalCount || equipmentList.length;
-    const available = equipmentList.filter((e) => e.status === 'AVAILABLE').length;
-    const borrowed = equipmentList.filter((e) => e.status === 'BORROWED').length;
-    const damaged = equipmentList.filter((e) => e.status === 'DAMAGED' || e.status === 'SUSPENDED').length;
-    return { total, available, borrowed, damaged };
-  }, [equipmentList, totalCount]);
-
   // Status Filter Pills definitions
   const statusPills = [
     { label: 'ทั้งหมด', value: 'ALL', count: totalCount },
@@ -233,50 +224,7 @@ export default function EquipmentManagementView() {
         </div>
       )}
 
-      {/* 2. Key Stats Strip (สถิติสรุปอุปกรณ์ เพิ่มความสวยงามและเห็นภาพรวม) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-200/80 p-4 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">อุปกรณ์ทั้งหมด</p>
-            <p className="text-xl font-black text-slate-900 mt-1">{stats.total} <span className="text-xs text-slate-400 font-normal">รายการ</span></p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-            <Package className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-200/80 p-4 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">พร้อมใช้งาน</p>
-            <p className="text-xl font-black text-emerald-600 mt-1">{stats.available} <span className="text-xs text-slate-400 font-normal">รายการ</span></p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-            <CheckCircle2 className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-200/80 p-4 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">กำลังถูกยืม</p>
-            <p className="text-xl font-black text-indigo-600 mt-1">{stats.borrowed} <span className="text-xs text-slate-400 font-normal">รายการ</span></p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-            <Clock className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-200/80 p-4 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">ชำรุด / ส่งซ่อม</p>
-            <p className="text-xl font-black text-rose-600 mt-1">{stats.damaged} <span className="text-xs text-slate-400 font-normal">รายการ</span></p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
-            <AlertTriangle className="w-5 h-5" />
-          </div>
-        </div>
-      </div>
-
-      {/* 3. Search Bar + Refresh (ตามภาพ Mockup + ตกแต่งให้เด่นชัด) */}
+      {/* 2. Search Bar + Refresh (ตามภาพ Mockup) */}
       <div className="bg-white/95 backdrop-blur-md rounded-2xl border border-slate-200/90 p-2 shadow-xs flex items-center gap-3">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
