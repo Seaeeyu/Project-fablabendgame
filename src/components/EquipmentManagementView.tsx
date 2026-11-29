@@ -327,10 +327,14 @@ export default function EquipmentManagementView() {
                             {item.name}
                           </p>
                           <div className="flex items-center gap-2 mt-0.5">
-                            <span className="text-[11px] text-slate-400 font-normal">
-                              {item.location}
-                            </span>
-                            <span className="text-slate-300">•</span>
+                            {item.location ? (
+                              <>
+                                <span className="text-[11px] text-slate-400 font-normal">
+                                  {item.location}
+                                </span>
+                                <span className="text-slate-300">•</span>
+                              </>
+                            ) : null}
                             {getStatusBadge(item.status)}
                           </div>
                         </div>

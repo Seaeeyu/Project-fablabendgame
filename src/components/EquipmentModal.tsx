@@ -3,8 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { 
   X, Check, Sparkles, QrCode, AlertCircle, 
-  Package, MapPin, Layers, Hash, Info, Image as ImageIcon,
-  Sliders, ShieldCheck, Tag, ArrowRight
+  Package, Layers, Hash, Image as ImageIcon,
+  ShieldCheck, Tag, ArrowRight
 } from 'lucide-react';
 import QRCode from 'qrcode';
 
@@ -16,7 +16,7 @@ export interface EquipmentData {
   quantity: number;
   available: number;
   unit: string;
-  location: string;
+  location?: string;
   status: 'AVAILABLE' | 'BORROWED' | 'DAMAGED' | 'LOST' | 'SUSPENDED';
   description?: string;
   image_url?: string;
@@ -44,7 +44,7 @@ export default function EquipmentModal({
     quantity: 1,
     available: 1,
     unit: 'ชิ้น',
-    location: 'ตู้เก็บอุปกรณ์ A1',
+    location: '',
     status: 'AVAILABLE',
     description: '',
     image_url: '',
@@ -59,6 +59,7 @@ export default function EquipmentModal({
     if (initialData) {
       setForm({
         ...initialData,
+        location: initialData.location || '',
         description: initialData.description || '',
         image_url: initialData.image_url || '',
       });
@@ -70,7 +71,7 @@ export default function EquipmentModal({
         quantity: 1,
         available: 1,
         unit: 'ชิ้น',
-        location: 'ตู้เก็บอุปกรณ์ A1',
+        location: '',
         status: 'AVAILABLE',
         description: '',
         image_url: '',
@@ -125,7 +126,11 @@ export default function EquipmentModal({
       const res = await fetch(endpoint, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          location: form.location || '',
+          description: form.description || '',
+        }),
       });
 
       const data = await res.json();
@@ -142,13 +147,13 @@ export default function EquipmentModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
-      <div className="relative bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-2xl overflow-hidden my-6">
+      <div className="relative bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-xl overflow-hidden my-6">
         
         {/* Soft gradient banner on top */}
-        <div className="h-2.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600" />
+        <div className="h-2 bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600" />
 
         {/* Header */}
-        <div className="px-7 py-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+        <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
           <div className="flex items-center gap-3.5">
             <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shadow-sm ${
               isEditing 
@@ -186,7 +191,7 @@ export default function EquipmentModal({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-7 space-y-6">
+        <form onSubmit={handleSubmit} className="p-6 space-y-5">
           {error && (
             <div className="p-3.5 rounded-2xl bg-red-50/90 border border-red-200 text-red-700 text-xs font-bold flex items-center gap-2.5">
               <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
@@ -194,7 +199,7 @@ export default function EquipmentModal({
             </div>
           )}
 
-          {/* Section 1: ข้อมูลหลัก */}
+          {/* Section 1: ข้อมูลหลัก (รหัส + หมวดหมู่) */}
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
             {/* รหัสอุปกรณ์ */}
             <div className="sm:col-span-5">
@@ -321,58 +326,39 @@ export default function EquipmentModal({
             </div>
           </div>
 
-          {/* Section 3: สถานะ & ตำแหน่งจัดเก็บ */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
-                <span>สถานะอุปกรณ์ (Status)</span>
-              </label>
-              <select
-                value={form.status}
-                onChange={(e) => setForm({ ...form, status: e.target.value as any })}
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white cursor-pointer shadow-2xs"
-              >
-                <option value="AVAILABLE">🟢 พร้อมใช้งาน (Available)</option>
-                <option value="BORROWED">🔵 กำลังถูกยืม (Borrowed)</option>
-                <option value="DAMAGED">🔴 ชำรุด (Damaged)</option>
-                <option value="LOST">⚪ สูญหาย (Lost)</option>
-                <option value="SUSPENDED">🟠 ระงับการใช้งาน (Suspended)</option>
-              </select>
+          {/* Section 3: สถานะ & ป้าย QR Preview Card */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+            {/* ซ้าย: สถานะอุปกรณ์ และ ข้อมูลแนะนำ */}
+            <div className="sm:col-span-7 space-y-3.5">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
+                  <span>สถานะอุปกรณ์ (Status)</span>
+                </label>
+                <select
+                  value={form.status}
+                  onChange={(e) => setForm({ ...form, status: e.target.value as any })}
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white cursor-pointer shadow-2xs"
+                >
+                  <option value="AVAILABLE">🟢 พร้อมใช้งาน (Available)</option>
+                  <option value="BORROWED">🔵 กำลังถูกยืม (Borrowed)</option>
+                  <option value="DAMAGED">🔴 ชำรุด (Damaged)</option>
+                  <option value="LOST">⚪ สูญหาย (Lost)</option>
+                  <option value="SUSPENDED">🟠 ระงับการใช้งาน (Suspended)</option>
+                </select>
+              </div>
+
+              {/* Tips Card */}
+              <div className="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-100 flex items-start gap-2.5">
+                <Sparkles className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                <div className="text-[11px] text-blue-900 leading-relaxed font-medium">
+                  <span className="font-bold">สร้างป้าย QR Code อัตโนมัติ:</span> ป้ายจะถูกสร้างตามรหัสและชื่ออุปกรณ์ทันที สามารถพิมพ์ลงสติกเกอร์หรือสแกนผ่านระบบได้
+                </div>
+              </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-blue-600" />
-                <span>สถานที่จัดเก็บ / ตำแหน่ง</span>
-              </label>
-              <input
-                type="text"
-                placeholder="เช่น ตู้เก็บเซนเซอร์ B1, ชั้นวาง 2"
-                value={form.location}
-                onChange={(e) => setForm({ ...form, location: e.target.value })}
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white shadow-2xs"
-              />
-            </div>
-          </div>
-
-          {/* Section 4: รายละเอียด & ป้าย QR Preview Card สไตล์ Asset Tag */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start">
-            <div className="sm:col-span-7">
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                รายละเอียดอุปกรณ์ / คำแนะนำการใช้งาน
-              </label>
-              <textarea
-                rows={4}
-                placeholder="ระบุสเปก ยี่ห้อ หรือคำแนะนำสำหรับนักศึกษาเมื่อยืมใช้งาน..."
-                value={form.description}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition-all resize-none shadow-2xs"
-              />
-            </div>
-
-            {/* QR Asset Tag Card Preview */}
-            <div className="sm:col-span-5 p-3.5 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 text-white shadow-md flex flex-col items-center justify-center text-center">
+            {/* ขวา: QR Asset Tag Card Preview */}
+            <div className="sm:col-span-5 p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 text-white shadow-md flex flex-col items-center justify-center text-center">
               <div className="w-full flex items-center justify-between pb-2 mb-2 border-b border-white/10 text-[10px] font-mono tracking-widest text-slate-300">
                 <span>FABLAB ASSET</span>
                 <span>RMUTT</span>
