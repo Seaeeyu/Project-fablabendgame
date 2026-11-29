@@ -8,16 +8,27 @@ import {
   ArrowRight, ChevronDown, UserCircle2, Wrench,
   LayoutDashboard, Package, ShieldCheck, CheckCircle2,
   Clock, AlertTriangle, ArrowUpRight, CheckSquare, TrendingUp,
-  Activity, Layers, CalendarDays, RefreshCw
+  Activity, Layers, CalendarDays, RefreshCw, Search, Calendar,
+  PackageCheck, QrCode, AlertOctagon, Shield
 } from 'lucide-react';
 import PolicySettingsView from '@/components/PolicySettingsView';
+import MenuPermissionModal from '@/components/MenuPermissionModal';
 
 export default function SuperAdminDashboard() {
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'equipment' | 'policy'>('dashboard');
+  const [isPermissionModalOpen, setIsPermissionModalOpen] = useState(false);
+
+  // Tab State ครอบคลุมเมนูทั้งหมดของ Super Admin, Admin และ User
+  const [activeTab, setActiveTab] = useState<
+    'dashboard' | 'equipment' | 'policy' | 
+    // เมนูของ Admin
+    'approvals' | 'handover' | 'admin_equip' | 'damaged' |
+    // เมนูของ User
+    'user_catalog' | 'user_reserve' | 'user_history' | 'user_report'
+  >('dashboard');
 
   useEffect(() => {
     fetch('/api/auth/me')
@@ -53,71 +64,182 @@ export default function SuperAdminDashboard() {
 
   return (
     <div className="min-h-screen bg-[#f3f4f8] text-slate-800 flex">
-      {/* 1. SIDEBAR */}
+      {/* 1. SIDEBAR (รวมเมนูทั้งหมดของ Super Admin, Admin, และ User) */}
       <aside className="w-64 bg-white border-r border-slate-200 flex flex-col shrink-0 min-h-screen sticky top-0 h-screen z-30">
         {/* Logo & System Name */}
         <div className="p-5 border-b border-slate-100 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-500/20 shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center shadow-md shadow-purple-500/20 shrink-0">
             <Wrench className="w-5 h-5" />
           </div>
           <div className="overflow-hidden">
             <h1 className="text-sm font-extrabold text-slate-900 leading-tight tracking-tight truncate">
               FABLAB RMUTT
             </h1>
-            <p className="text-[11px] text-slate-400 font-medium truncate">
-              ระบบจัดการอุปกรณ์ FabLab
+            <p className="text-[11px] text-purple-600 font-bold truncate">
+              SUPER ADMINISTRATOR
             </p>
           </div>
         </div>
 
-        {/* 3 Menu Items (Dashboard, การจัดการอุปกรณ์, นโยบายระบบ) */}
-        <nav className="p-4 space-y-1.5 flex-1">
+        {/* Sidebar Navigation */}
+        <nav className="p-3 space-y-1 flex-1 overflow-y-auto">
+          {/* หมวดหมู่: ผู้ดูแลสูงสุด (Super Admin) */}
+          <p className="px-3 py-1.5 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
+            การบริหารระบบ
+          </p>
           <button
             type="button"
             onClick={() => setActiveTab('dashboard')}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-left cursor-pointer ${
+            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
               activeTab === 'dashboard'
-                ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
             <LayoutDashboard className="w-4 h-4 text-slate-800" />
-            <span>Dashboard</span>
+            <span>Dashboard ภาพรวม</span>
           </button>
-
-          <div className="border-t border-slate-100 my-2" />
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('equipment')}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all text-left cursor-pointer ${
-              activeTab === 'equipment'
-                ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Package className="w-4 h-4 text-slate-600" />
-            <span>การจัดการอุปกรณ์</span>
-          </button>
-
-          <div className="border-t border-slate-100 my-2" />
 
           <button
             type="button"
             onClick={() => setActiveTab('policy')}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all text-left cursor-pointer ${
+            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
               activeTab === 'policy'
-                ? 'bg-[#90cdf4] text-slate-900 shadow-sm'
+                ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
-            <Sliders className="w-4 h-4 text-slate-600" />
+            <Sliders className="w-4 h-4 text-slate-800" />
             <span>นโยบายระบบ</span>
+          </button>
+
+          <Link
+            href="/super-admin/users"
+            className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-all text-left cursor-pointer"
+          >
+            <Users className="w-4 h-4 text-slate-700" />
+            <span>จัดการสิทธิ์ผู้ใช้ (RBAC)</span>
+          </Link>
+
+          {/* หมวดหมู่: ฟังก์ชันเจ้าหน้าที่ (Admin Modules) */}
+          <div className="pt-3 pb-1 border-t border-slate-100 my-1.5">
+            <p className="px-3 py-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
+              งานเจ้าหน้าที่ (Admin)
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('approvals')}
+            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
+              activeTab === 'approvals'
+                ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <CheckSquare className="w-4 h-4 text-slate-800" />
+            <span>อนุมัติคำขอยืม</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('handover')}
+            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
+              activeTab === 'handover'
+                ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <PackageCheck className="w-4 h-4 text-slate-800" />
+            <span>ส่งมอบ - รับคืน</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('admin_equip')}
+            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
+              activeTab === 'admin_equip'
+                ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <QrCode className="w-4 h-4 text-slate-800" />
+            <span>จัดการข้อมูล & QR Code</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('damaged')}
+            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
+              activeTab === 'damaged'
+                ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <AlertOctagon className="w-4 h-4 text-slate-800" />
+            <span>แจ้งชำรุด / เกินกำหนด</span>
+          </button>
+
+          {/* หมวดหมู่: ฟังก์ชันผู้ใช้งาน (User Modules) */}
+          <div className="pt-3 pb-1 border-t border-slate-100 my-1.5">
+            <p className="px-3 py-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
+              งานผู้ใช้ทั่วไป (User)
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('user_catalog')}
+            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
+              activeTab === 'user_catalog'
+                ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <Search className="w-4 h-4 text-slate-800" />
+            <span>รายการอุปกรณ์ (User)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('user_reserve')}
+            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
+              activeTab === 'user_reserve'
+                ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <Calendar className="w-4 h-4 text-slate-800" />
+            <span>จองยืมอุปกรณ์ (User)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('user_history')}
+            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
+              activeTab === 'user_history'
+                ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <Clock className="w-4 h-4 text-slate-800" />
+            <span>ประวัติยืม-คืน (User)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('user_report')}
+            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
+              activeTab === 'user_report'
+                ? 'bg-[#90cdf4] text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <AlertTriangle className="w-4 h-4 text-slate-800" />
+            <span>แจ้งชำรุด (User)</span>
           </button>
         </nav>
 
         {/* Footer info in sidebar */}
-        <div className="p-4 border-t border-slate-100 text-center">
+        <div className="p-3.5 border-t border-slate-100 text-center">
           <p className="text-[11px] text-slate-400">คณะวิทยาศาสตร์และเทคโนโลยี</p>
           <p className="text-[10px] text-slate-400 font-semibold mt-0.5">มทร.ธัญบุรี</p>
         </div>
@@ -125,17 +247,28 @@ export default function SuperAdminDashboard() {
 
       {/* 2. MAIN CONTENT AREA */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Header: Manage Roles + User Profile on far right */}
+        {/* Top Header */}
         <header className="border-b border-slate-200 bg-white sticky top-0 z-40 shadow-xs h-16 flex items-center justify-end px-6 sm:px-8">
           <div className="flex items-center gap-3">
+            {/* ปุ่ม "กำหนดสิทธิ์เข้าถึงหน้าจอเมนู" (เปิดหน้าต่างติ๊กสิทธิ์) */}
+            <button
+              onClick={() => setIsPermissionModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-purple-500 bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs sm:text-sm font-semibold transition-all shadow-xs cursor-pointer"
+            >
+              <Shield className="w-4 h-4 text-purple-600" />
+              <span>กำหนดสิทธิ์เข้าถึงหน้าจอเมนู</span>
+            </button>
+
+            {/* Manage Roles Button */}
             <Link
               href="/super-admin/users"
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg border border-blue-500 bg-white hover:bg-blue-50 text-blue-600 text-xs sm:text-sm font-semibold transition-all shadow-xs cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-blue-500 bg-white hover:bg-blue-50 text-blue-600 text-xs sm:text-sm font-semibold transition-all shadow-xs cursor-pointer"
             >
               <Users className="w-4 h-4 text-blue-600" />
               <span>Manage Roles</span>
             </Link>
 
+            {/* User Profile Dropdown */}
             <div className="relative">
               <button
                 type="button"
@@ -149,6 +282,7 @@ export default function SuperAdminDashboard() {
                 <ChevronDown className="w-4 h-4 text-slate-400" />
               </button>
 
+              {/* Dropdown Menu */}
               {isDropdownOpen && (
                 <div className="absolute right-0 mt-2 w-56 rounded-xl bg-white border border-slate-200 shadow-lg py-2 z-50">
                   <div className="px-4 py-2 border-b border-slate-100">
@@ -168,11 +302,19 @@ export default function SuperAdminDashboard() {
                     <span>จัดการสิทธิ์ผู้ใช้งาน (RBAC)</span>
                   </Link>
 
+                  <button
+                    onClick={() => { setIsPermissionModalOpen(true); setIsDropdownOpen(false); }}
+                    className="w-full flex items-center gap-2 px-4 py-2 text-xs text-slate-700 hover:bg-slate-50 transition-colors text-left"
+                  >
+                    <Shield className="w-4 h-4 text-slate-500" />
+                    <span>กำหนดสิทธิ์หน้าจอเมนู</span>
+                  </button>
+
                   <div className="border-t border-slate-100 my-1" />
 
                   <button
                     onClick={handleLogout}
-                    className="w-full flex items-center gap-2 px-4 py-2 text-xs text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                    className="w-full flex items-center gap-2 px-4 py-2 text-xs text-red-600 hover:bg-red-50 transition-colors cursor-pointer text-left"
                   >
                     <LogOut className="w-4 h-4" />
                     <span>ออกจากระบบ</span>
@@ -185,11 +327,11 @@ export default function SuperAdminDashboard() {
 
         {/* Content Body */}
         <main className="p-6 sm:p-8 flex-1 space-y-6">
+          {/* TAB 1: Dashboard ภาพรวม */}
           {activeTab === 'dashboard' && (
             <div className="space-y-6">
-              {/* Top Row: 4 Key Metric Cards for FabLab System */}
+              {/* Top Row: 4 Key Metric Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {/* 1. อุปกรณ์ทั้งหมดในห้อง */}
                 <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">อุปกรณ์ทั้งหมด</span>
@@ -207,7 +349,6 @@ export default function SuperAdminDashboard() {
                   </div>
                 </div>
 
-                {/* 2. กำลังถูกยืมใช้งาน */}
                 <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">กำลังถูกยืม</span>
@@ -225,7 +366,6 @@ export default function SuperAdminDashboard() {
                   </div>
                 </div>
 
-                {/* 3. คำขอรอดำเนินการ */}
                 <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">คำขอรออนุมัติ</span>
@@ -242,7 +382,6 @@ export default function SuperAdminDashboard() {
                   </div>
                 </div>
 
-                {/* 4. อุปกรณ์ชำรุด / มีปัญหา */}
                 <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">แจ้งซ่อม / ชำรุด</span>
@@ -260,55 +399,46 @@ export default function SuperAdminDashboard() {
                 </div>
               </div>
 
-              {/* Middle Row: 2 Big Analytic Panels */}
+              {/* Middle Row: 2 Big Panels */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {/* Left (2 Cols): สรุปสถานะอุปกรณ์ในห้อง FabLab */}
                 <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
                       <h3 className="text-base font-bold text-slate-900">สถานะอุปกรณ์ในห้องปฏิบัติการ FabLab</h3>
-                      <p className="text-xs text-slate-500">สัดส่วนความพร้อมใช้งานตามเวลาจริง (Real-time Status)</p>
+                      <p className="text-xs text-slate-500">สัดส่วนความพร้อมใช้งานตามเวลาจริง</p>
                     </div>
                     <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">
                       ระบบพร้อมให้บริการ
                     </span>
                   </div>
 
-                  {/* Progress bar visual */}
                   <div className="space-y-2 pt-2">
                     <div className="h-3 w-full bg-slate-100 rounded-full overflow-hidden flex">
-                      <div style={{ width: '85%' }} className="bg-emerald-500" title="ว่างพร้อมใช้ 85%" />
-                      <div style={{ width: '10%' }} className="bg-blue-500" title="กำลังยืม 10%" />
-                      <div style={{ width: '5%' }} className="bg-rose-500" title="ชำรุด 5%" />
+                      <div style={{ width: '85%' }} className="bg-emerald-500" />
+                      <div style={{ width: '10%' }} className="bg-blue-500" />
+                      <div style={{ width: '5%' }} className="bg-rose-500" />
                     </div>
                     <div className="flex items-center justify-between text-xs text-slate-600 pt-1 font-medium">
-                      <span className="flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> ว่างพร้อมใช้ (85%)
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-full bg-blue-500" /> ถูกยืมใช้งาน (10%)
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> ชำรุด/ส่งซ่อม (5%)
-                      </span>
+                      <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> ว่างพร้อมใช้ (85%)</span>
+                      <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-500" /> ถูกยืมใช้งาน (10%)</span>
+                      <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> ชำรุด/ส่งซ่อม (5%)</span>
                     </div>
                   </div>
 
-                  {/* Top Popular Equipments Table */}
                   <div className="pt-4 border-t border-slate-100">
                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
                       อุปกรณ์ที่มีการยืมใช้งานสูงสุด (Top 4 Borrowed)
                     </h4>
                     <div className="space-y-2.5">
                       {[
-                        { name: 'เครื่องพิมพ์ 3 มิติ (3D Printer Creality Ender-3 V3)', category: 'เครื่องจักร/เครื่องพิมพ์', count: 28, status: 'ว่าง' },
-                        { name: 'เครื่องตัดเลเซอร์ (Laser Cutting Machine CO2 60W)', category: 'เครื่องตัด/ขึ้นรูป', count: 24, status: 'ถูกยืม' },
-                        { name: 'กล้องดิจิตอลและชุดไฟสตูดิโอ (Canon EOS 200D II)', category: 'โสตทัศนูปกรณ์', count: 19, status: 'ว่าง' },
-                        { name: 'ชุดหัวแร้งบัดกรีและ Oscilloscope ดิจิตอล', category: 'อุปกรณ์อิเล็กทรอนิกส์', count: 15, status: 'ว่าง' },
+                        { name: 'เครื่องพิมพ์ 3 มิติ (3D Printer Creality Ender-3 V3)', category: 'เครื่องจักร/เครื่องพิมพ์', count: 28 },
+                        { name: 'เครื่องตัดเลเซอร์ (Laser Cutting Machine CO2 60W)', category: 'เครื่องตัด/ขึ้นรูป', count: 24 },
+                        { name: 'กล้องดิจิตอลและชุดไฟสตูดิโอ (Canon EOS 200D II)', category: 'โสตทัศนูปกรณ์', count: 19 },
+                        { name: 'ชุดหัวแร้งบัดกรีและ Oscilloscope ดิจิตอล', category: 'อุปกรณ์อิเล็กทรอนิกส์', count: 15 },
                       ].map((item, idx) => (
                         <div key={idx} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 transition-colors">
                           <div className="flex items-center gap-3">
-                            <span className="w-6 h-6 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700 flex items-center justify-center shadow-2xs">
+                            <span className="w-6 h-6 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700 flex items-center justify-center">
                               {idx + 1}
                             </span>
                             <div>
@@ -326,17 +456,13 @@ export default function SuperAdminDashboard() {
                   </div>
                 </div>
 
-                {/* Right (1 Col): รายการคำขอล่าสุด & กิจกรรมในระบบ */}
                 <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between mb-4">
                       <h3 className="text-base font-bold text-slate-900">คำขอยืมล่าสุด</h3>
-                      <span className="text-[11px] text-blue-600 font-semibold cursor-pointer hover:underline">
-                        ดูทั้งหมด
-                      </span>
                     </div>
 
-                    <div className="space-y-3.5">
+                    <div className="space-y-3">
                       {[
                         { user: 'นายธนกฤต มงคล', id: '116510400111-2', equip: 'เครื่องพิมพ์ 3D #01', time: '10 นาทีที่แล้ว', status: 'รออนุมัติ' },
                         { user: 'นางสาวกานต์พิชชา สายใจ', id: '116510400222-3', equip: 'ชุดบัดกรี SMD #03', time: '35 นาทีที่แล้ว', status: 'รออนุมัติ' },
@@ -347,14 +473,8 @@ export default function SuperAdminDashboard() {
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-bold text-slate-800">{req.user}</span>
                             <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                              req.status === 'รออนุมัติ' 
-                                ? 'bg-amber-100 text-amber-700' 
-                                : req.status === 'อนุมัติแล้ว' 
-                                ? 'bg-blue-100 text-blue-700' 
-                                : 'bg-emerald-100 text-emerald-700'
-                            }`}>
-                              {req.status}
-                            </span>
+                              req.status === 'รออนุมัติ' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'
+                            }`}>{req.status}</span>
                           </div>
                           <p className="text-xs text-slate-600 font-medium">ยืม: {req.equip}</p>
                           <div className="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
@@ -365,32 +485,109 @@ export default function SuperAdminDashboard() {
                       ))}
                     </div>
                   </div>
-
-                  <div className="mt-4 pt-3 border-t border-slate-100 text-center">
-                    <p className="text-[11px] text-slate-400">
-                      ข้อมูลจะอัปเดตอัตโนมัติเมื่อมีการทำรายการยืม-คืน
-                    </p>
-                  </div>
                 </div>
               </div>
             </div>
           )}
 
-          {activeTab === 'equipment' && (
+          {/* TAB: นโยบายระบบ */}
+          {activeTab === 'policy' && <PolicySettingsView />}
+
+          {/* TAB: อนุมัติคำขอยืม (Admin) */}
+          {activeTab === 'approvals' && (
             <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
-              <Package className="w-12 h-12 text-blue-500 mx-auto mb-3" />
-              <h3 className="text-lg font-bold text-slate-900">ระบบจัดการอุปกรณ์ (Equipment Management)</h3>
+              <CheckSquare className="w-12 h-12 text-blue-500 mx-auto mb-3" />
+              <h3 className="text-lg font-bold text-slate-900">อนุมัติคำขอยืม (Approval System)</h3>
               <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
-                โมดูลจัดการข้อมูลอุปกรณ์ สต็อก หมวดหมู่ และ QR Code ประจำอุปกรณ์ พร้อมสำหรับการพัฒนาในขั้นตอนถัดไป
+                เข้าถึงระบบตรวจสอบและอนุมัติ/ปฏิเสธคำขอยืมอุปกรณ์จากนักศึกษาในฐานะ Super Admin
               </p>
             </div>
           )}
 
-          {activeTab === 'policy' && (
-            <PolicySettingsView />
+          {/* TAB: ส่งมอบ - รับคืน (Admin) */}
+          {activeTab === 'handover' && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
+              <PackageCheck className="w-12 h-12 text-emerald-500 mx-auto mb-3" />
+              <h3 className="text-lg font-bold text-slate-900">ระบบส่งมอบและรับคืนอุปกรณ์</h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
+                บันทึกการส่งมอบอุปกรณ์ และตรวจสภาพความสมบูรณ์หลังรับคืน
+              </p>
+            </div>
+          )}
+
+          {/* TAB: จัดการข้อมูล & QR Code (Admin) */}
+          {activeTab === 'admin_equip' && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
+              <QrCode className="w-12 h-12 text-purple-500 mx-auto mb-3" />
+              <h3 className="text-lg font-bold text-slate-900">จัดการข้อมูลอุปกรณ์และพิมพ์ QR Code</h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
+                เพิ่ม แก้ไข ลบข้อมูลอุปกรณ์ กำหนดหมวดหมู่ สต็อก และพิมพ์ป้าย QR Code
+              </p>
+            </div>
+          )}
+
+          {/* TAB: แจ้งชำรุด / เกินกำหนด (Admin) */}
+          {activeTab === 'damaged' && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
+              <AlertOctagon className="w-12 h-12 text-rose-500 mx-auto mb-3" />
+              <h3 className="text-lg font-bold text-slate-900">รายงานอุปกรณ์ชำรุดและติดตามเกินกำหนด</h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
+                ติดตามรายการยืมที่เกินกำหนดส่ง และจัดการข้อมูลอุปกรณ์ที่ชำรุดหรือสูญหาย
+              </p>
+            </div>
+          )}
+
+          {/* TAB: รายการอุปกรณ์ (User) */}
+          {activeTab === 'user_catalog' && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
+              <Search className="w-12 h-12 text-blue-500 mx-auto mb-3" />
+              <h3 className="text-lg font-bold text-slate-900">รายการอุปกรณ์ในห้อง FabLab (มุมมองผู้ใช้)</h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
+                ตรวจสอบความพร้อมใช้งานและข้อมูลสเปกอุปกรณ์แบบที่นักศึกษาเห็น
+              </p>
+            </div>
+          )}
+
+          {/* TAB: จองยืมอุปกรณ์ (User) */}
+          {activeTab === 'user_reserve' && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
+              <Calendar className="w-12 h-12 text-indigo-500 mx-auto mb-3" />
+              <h3 className="text-lg font-bold text-slate-900">ระบบจองยืมอุปกรณ์ล่วงหน้า (User)</h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
+                ทดสอบระบบการจองและระบุช่วงวัน-เวลาในการรับและคืนอุปกรณ์
+              </p>
+            </div>
+          )}
+
+          {/* TAB: ประวัติยืม-คืน (User) */}
+          {activeTab === 'user_history' && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
+              <Clock className="w-12 h-12 text-slate-600 mx-auto mb-3" />
+              <h3 className="text-lg font-bold text-slate-900">ประวัติการยืม-คืน (มุมมองผู้ใช้)</h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
+                รายการประวัติและสถานะการยืมอุปกรณ์ย้อนหลัง
+              </p>
+            </div>
+          )}
+
+          {/* TAB: แจ้งชำรุด (User) */}
+          {activeTab === 'user_report' && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
+              <AlertTriangle className="w-12 h-12 text-rose-500 mx-auto mb-3" />
+              <h3 className="text-lg font-bold text-slate-900">แบบฟอร์มแจ้งอุปกรณ์มีปัญหา (User)</h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
+                ทดสอบฟอร์มยื่นรายงานความเสียหายระหว่างใช้งานของนักศึกษา
+              </p>
+            </div>
           )}
         </main>
       </div>
+
+      {/* MODAL: กำหนดสิทธิ์เข้าถึงหน้าจอเมนู (RBAC Checkbox Matrix) */}
+      <MenuPermissionModal
+        isOpen={isPermissionModalOpen}
+        onClose={() => setIsPermissionModalOpen(false)}
+      />
     </div>
   );
 }

@@ -7,6 +7,7 @@ import {
   Users, ArrowLeft, CheckCircle2, AlertCircle, 
   Search, Shield, Trash2, Edit3, RotateCcw, Check, Eye, EyeOff
 } from 'lucide-react';
+import MenuPermissionModal from '@/components/MenuPermissionModal';
 
 interface UserItem {
   id: number;
@@ -25,6 +26,7 @@ export default function UsersManagementPage() {
   const [users, setUsers] = useState<UserItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+  const [isPermissionModalOpen, setIsPermissionModalOpen] = useState(false);
 
   // Form State
   const [form, setForm] = useState({
@@ -255,8 +257,8 @@ export default function UsersManagementPage() {
 
           <div className="flex items-center gap-3">
             <button
-              onClick={() => alert('ฟังก์ชันกำหนดสิทธิ์เข้าถึงเมนูย่อยของแต่ละ Role กำลังเชื่อมต่อกับระบบ Policy ครับ')}
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
+              onClick={() => setIsPermissionModalOpen(true)}
+              className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
             >
               <Shield className="w-4 h-4" />
               กำหนดสิทธิ์เข้าถึงหน้าจอเมนู
@@ -590,6 +592,12 @@ export default function UsersManagementPage() {
           </div>
         </div>
       </div>
+
+      {/* Menu Permission Modal */}
+      <MenuPermissionModal
+        isOpen={isPermissionModalOpen}
+        onClose={() => setIsPermissionModalOpen(false)}
+      />
     </div>
   );
 }
