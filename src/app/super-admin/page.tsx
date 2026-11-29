@@ -9,17 +9,15 @@ import {
   LayoutDashboard, Package, ShieldCheck, CheckCircle2,
   Clock, AlertTriangle, ArrowUpRight, CheckSquare, TrendingUp,
   Activity, Layers, CalendarDays, RefreshCw, Search, Calendar,
-  PackageCheck, QrCode, AlertOctagon, Shield
+  PackageCheck, QrCode, AlertOctagon
 } from 'lucide-react';
 import PolicySettingsView from '@/components/PolicySettingsView';
-import MenuPermissionModal from '@/components/MenuPermissionModal';
 
 export default function SuperAdminDashboard() {
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [isPermissionModalOpen, setIsPermissionModalOpen] = useState(false);
 
   // Tab State ครอบคลุมเมนูทั้งหมดของ Super Admin, Admin และ User
   const [activeTab, setActiveTab] = useState<
@@ -250,24 +248,6 @@ export default function SuperAdminDashboard() {
         {/* Top Header */}
         <header className="border-b border-slate-200 bg-white sticky top-0 z-40 shadow-xs h-16 flex items-center justify-end px-6 sm:px-8">
           <div className="flex items-center gap-3">
-            {/* ปุ่ม "กำหนดสิทธิ์เข้าถึงหน้าจอเมนู" (เปิดหน้าต่างติ๊กสิทธิ์) */}
-            <button
-              onClick={() => setIsPermissionModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-purple-500 bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs sm:text-sm font-semibold transition-all shadow-xs cursor-pointer"
-            >
-              <Shield className="w-4 h-4 text-purple-600" />
-              <span>กำหนดสิทธิ์เข้าถึงหน้าจอเมนู</span>
-            </button>
-
-            {/* Manage Roles Button */}
-            <Link
-              href="/super-admin/users"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-blue-500 bg-white hover:bg-blue-50 text-blue-600 text-xs sm:text-sm font-semibold transition-all shadow-xs cursor-pointer"
-            >
-              <Users className="w-4 h-4 text-blue-600" />
-              <span>Manage Roles</span>
-            </Link>
-
             {/* User Profile Dropdown */}
             <div className="relative">
               <button
@@ -292,25 +272,6 @@ export default function SuperAdminDashboard() {
                       ผู้ดูแลระบบสูงสุด (Super Admin)
                     </p>
                   </div>
-                  
-                  <Link
-                    href="/super-admin/users"
-                    onClick={() => setIsDropdownOpen(false)}
-                    className="flex items-center gap-2 px-4 py-2 text-xs text-slate-700 hover:bg-slate-50 transition-colors"
-                  >
-                    <Users className="w-4 h-4 text-slate-500" />
-                    <span>จัดการสิทธิ์ผู้ใช้งาน (RBAC)</span>
-                  </Link>
-
-                  <button
-                    onClick={() => { setIsPermissionModalOpen(true); setIsDropdownOpen(false); }}
-                    className="w-full flex items-center gap-2 px-4 py-2 text-xs text-slate-700 hover:bg-slate-50 transition-colors text-left"
-                  >
-                    <Shield className="w-4 h-4 text-slate-500" />
-                    <span>กำหนดสิทธิ์หน้าจอเมนู</span>
-                  </button>
-
-                  <div className="border-t border-slate-100 my-1" />
 
                   <button
                     onClick={handleLogout}
@@ -582,12 +543,6 @@ export default function SuperAdminDashboard() {
           )}
         </main>
       </div>
-
-      {/* MODAL: กำหนดสิทธิ์เข้าถึงหน้าจอเมนู (RBAC Checkbox Matrix) */}
-      <MenuPermissionModal
-        isOpen={isPermissionModalOpen}
-        onClose={() => setIsPermissionModalOpen(false)}
-      />
     </div>
   );
 }
