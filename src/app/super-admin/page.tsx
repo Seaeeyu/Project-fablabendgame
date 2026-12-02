@@ -15,6 +15,9 @@ import PolicySettingsView from '@/components/PolicySettingsView';
 import EquipmentManagementView from '@/components/EquipmentManagementView';
 import EquipmentReservationView from '@/components/EquipmentReservationView';
 import BorrowApprovalView from '@/components/BorrowApprovalView';
+import ReturnApprovalView from '@/components/ReturnApprovalView';
+import UserReturnView from '@/components/UserReturnView';
+import UserProfileView from '@/components/UserProfileView';
 
 export default function SuperAdminDashboard() {
   const router = useRouter();
@@ -29,7 +32,7 @@ export default function SuperAdminDashboard() {
     // เมนูของ Admin
     'approvals' | 'handover' | 'admin_equip' | 'damaged' |
     // เมนูของ User
-    'user_catalog' | 'user_reserve' | 'user_return' | 'user_history' | 'user_report'
+    'user_catalog' | 'user_reserve' | 'user_return' | 'user_history' | 'user_report' | 'profile'
   >('dashboard');
 
   const loadPermissions = () => {
@@ -203,7 +206,7 @@ export default function SuperAdminDashboard() {
               }`}
             >
               <PackageCheck className="w-4 h-4 text-slate-800" />
-              <span>ส่งมอบ - รับคืน</span>
+              <span>อนุมัติรับคืน</span>
             </button>
           )}
 
@@ -352,8 +355,12 @@ export default function SuperAdminDashboard() {
                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
                 className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-slate-100 text-blue-600 hover:text-blue-700 text-xs sm:text-sm font-semibold transition-all cursor-pointer"
               >
-                <div className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs">
-                  <UserCircle2 className="w-5 h-5" />
+                <div className="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs overflow-hidden border border-slate-200">
+                  {user?.avatar_url ? (
+                    <img src={user.avatar_url} alt={user?.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <UserCircle2 className="w-5 h-5" />
+                  )}
                 </div>
                 <span className="text-slate-800 font-bold">{user?.name}</span>
                 <ChevronDown className="w-4 h-4 text-slate-400" />
@@ -369,6 +376,14 @@ export default function SuperAdminDashboard() {
                       ผู้ดูแลระบบสูงสุด (Super Admin)
                     </p>
                   </div>
+
+                  <button
+                    onClick={() => { setActiveTab('profile'); setIsDropdownOpen(false); }}
+                    className="w-full flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer text-left"
+                  >
+                    <UserCircle2 className="w-4 h-4 text-blue-600" />
+                    <span>ตั้งค่าโปรไฟล์ (Account Setting)</span>
+                  </button>
 
                   {canAccess('super_roles') && (
                     <>
@@ -570,15 +585,7 @@ export default function SuperAdminDashboard() {
           {activeTab === 'approvals' && <BorrowApprovalView currentUser={user} />}
 
           {/* TAB: ส่งมอบ - รับคืน (Admin) */}
-          {activeTab === 'handover' && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
-              <PackageCheck className="w-12 h-12 text-emerald-500 mx-auto mb-3" />
-              <h3 className="text-lg font-bold text-slate-900">ระบบส่งมอบและรับคืนอุปกรณ์</h3>
-              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
-                บันทึกการส่งมอบอุปกรณ์ และตรวจสภาพความสมบูรณ์หลังรับคืน
-              </p>
-            </div>
-          )}
+          {activeTab === 'handover' && <ReturnApprovalView currentUser={user} />}
 
           {/* TAB: จัดการข้อมูล & QR Code (Admin) */}
           {activeTab === 'admin_equip' && <EquipmentManagementView />}
@@ -609,15 +616,7 @@ export default function SuperAdminDashboard() {
           {activeTab === 'user_reserve' && <EquipmentReservationView currentUser={user} />}
 
           {/* TAB: การคืนอุปกรณ์ (User) */}
-          {activeTab === 'user_return' && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
-              <RotateCcw className="w-12 h-12 text-blue-500 mx-auto mb-3" />
-              <h3 className="text-lg font-bold text-slate-900">ระบบการคืนอุปกรณ์ (มุมมองผู้ใช้)</h3>
-              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
-                ทดสอบหน้าจอสำหรับนักศึกษายื่นคืนอุปกรณ์ หรือสแกน QR เพื่อนำส่งคืนห้องปฏิบัติการ
-              </p>
-            </div>
-          )}
+          {activeTab === 'user_return' && <UserReturnView currentUser={user} />}
 
           {/* TAB: ประวัติยืม-คืน (User) */}
           {activeTab === 'user_history' && (
@@ -639,6 +638,10 @@ export default function SuperAdminDashboard() {
                 ทดสอบฟอร์มยื่นรายงานความเสียหายระหว่างใช้งานของนักศึกษา
               </p>
             </div>
+          )}
+          {/* TAB: โปรไฟล์ผู้ใช้งาน */}
+          {activeTab === 'profile' && (
+            <UserProfileView user={user} onUserUpdated={setUser} onLogout={handleLogout} />
           )}
         </main>
       </div>

@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { 
-  X, Printer, Download, QrCode, Scan, Camera, 
-  Check, CheckSquare, Square, Search, Box, Boxes, 
+import {
+  X, Printer, Download, QrCode, Scan, Camera,
+  Check, CheckSquare, Square, Search, Box, Boxes,
   MapPin, Package, Eye, FileText
 } from 'lucide-react';
 import QRCode from 'qrcode';
@@ -29,7 +29,7 @@ export default function EquipmentQRModal({
   const [singleQR, setSingleQR] = useState<string>('');
   const [multiQRs, setMultiQRs] = useState<{ [id: string]: string }>({});
   const [manualScanInput, setManualScanInput] = useState('');
-  
+
   // สถานะการเลือกอุปกรณ์ที่ต้องการพิมพ์สติกเกอร์ QR Code
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
   const [filterSearch, setFilterSearch] = useState('');
@@ -188,7 +188,7 @@ export default function EquipmentQRModal({
       {/* 1. Modal โหมดปกติบนหน้าจอ (UI สำหรับเลือกและดูรายการ) */}
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
         <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-3xl overflow-hidden my-6">
-          
+
           {/* Top Gradient Banner */}
           <div className="h-2 bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600" />
 
@@ -203,8 +203,8 @@ export default function EquipmentQRModal({
                   {mode === 'scan'
                     ? 'สแกน QR Code อุปกรณ์'
                     : mode === 'all'
-                    ? 'พิมพ์ป้ายสติกเกอร์ QR Code (เลือกรายการพิมพ์)'
-                    : `ป้ายสติกเกอร์ QR Code: ${equipment?.name}`}
+                      ? 'พิมพ์ป้ายสติกเกอร์ QR Code (เลือกรายการพิมพ์)'
+                      : `ป้ายสติกเกอร์ QR Code: ${equipment?.name}`}
                 </h3>
                 <p className="text-xs text-slate-500 font-medium mt-0.5">
                   {mode === 'scan'
@@ -224,7 +224,7 @@ export default function EquipmentQRModal({
 
           {/* Content Body */}
           <div className="p-6">
-            
+
             {/* MODE 1: SINGLE QR */}
             {mode === 'single' && equipment && (
               <div className="flex flex-col items-center justify-center text-center space-y-4 py-4">
@@ -269,7 +269,7 @@ export default function EquipmentQRModal({
             {/* MODE 2: ALL QR CODES PRINTABLE SHEET - เลือกรายการได้ + เรียงลงมา */}
             {mode === 'all' && (
               <div className="space-y-4">
-                
+
                 {/* Control Bar: สถิติการเลือก + ค้นหา + ปุ่มพิมพ์เฉพาะรายการที่เลือก */}
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3.5 bg-slate-50 rounded-2xl border border-slate-200">
                   <div className="flex items-center gap-3">
@@ -334,11 +334,10 @@ export default function EquipmentQRModal({
                         <div
                           key={item.id}
                           onClick={() => toggleSelect(item.code)}
-                          className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-4 ${
-                            isSelected
-                              ? 'bg-blue-50/50 border-blue-400 shadow-xs ring-1 ring-blue-300/60'
-                              : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/50'
-                          }`}
+                          className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-4 ${isSelected
+                            ? 'bg-blue-50/50 border-blue-400 shadow-xs ring-1 ring-blue-300/60'
+                            : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/50'
+                            }`}
                         >
                           {/* ซ้าย: Checkbox + รูปภาพอุปกรณ์ + ข้อมูลชื่อ/รหัส/สถานที่ */}
                           <div className="flex items-center gap-3.5 min-w-0">

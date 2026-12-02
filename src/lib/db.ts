@@ -88,6 +88,13 @@ function initDB(db: Database.Database) {
     // Column already exists
   }
 
+  // Migration: Add avatar_url column for optional user profile picture
+  try {
+    db.prepare('ALTER TABLE users ADD COLUMN avatar_url TEXT').run();
+  } catch {
+    // Column already exists
+  }
+
   // Migration: Add item_type column if table existed without it
   try {
     db.prepare("ALTER TABLE equipment ADD COLUMN item_type TEXT DEFAULT 'เบิกจ่าย'").run();
@@ -113,8 +120,68 @@ function initDB(db: Database.Database) {
   } catch {
     // Column already exists
   }
+  try {
+    db.prepare("ALTER TABLE borrow_requests ADD COLUMN prep_status TEXT DEFAULT 'NONE'").run();
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.prepare("ALTER TABLE borrow_requests ADD COLUMN prepared_items_json TEXT").run();
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.prepare("ALTER TABLE borrow_requests ADD COLUMN reschedule_status TEXT DEFAULT 'NONE'").run();
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.prepare("ALTER TABLE borrow_requests ADD COLUMN proposed_borrow_date TEXT").run();
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.prepare("ALTER TABLE borrow_requests ADD COLUMN proposed_return_date TEXT").run();
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.prepare("ALTER TABLE borrow_requests ADD COLUMN reschedule_note TEXT").run();
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.prepare("ALTER TABLE borrow_requests ADD COLUMN return_req_status TEXT DEFAULT 'NONE'").run();
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.prepare("ALTER TABLE borrow_requests ADD COLUMN return_appointment_date TEXT").run();
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.prepare("ALTER TABLE borrow_requests ADD COLUMN proposed_return_appt TEXT").run();
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.prepare("ALTER TABLE borrow_requests ADD COLUMN return_note TEXT").run();
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.prepare("ALTER TABLE borrow_requests ADD COLUMN returned_items_json TEXT").run();
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.prepare("ALTER TABLE borrow_requests ADD COLUMN returned_at DATETIME").run();
+  } catch {
+    // Column already exists
+  }
 
-  // Create borrow_request_items table for normalized item tracking
+  // Create borrow_request_items table and damage_reports table
   db.exec(`
     CREATE TABLE IF NOT EXISTS borrow_request_items (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -125,6 +192,23 @@ function initDB(db: Database.Database) {
       quantity INTEGER NOT NULL DEFAULT 1,
       unit TEXT DEFAULT 'ชิ้น',
       item_type TEXT DEFAULT 'เบิกจ่าย',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS damage_reports (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      request_id INTEGER,
+      request_no TEXT,
+      user_id INTEGER,
+      user_name TEXT,
+      user_student_id TEXT,
+      equipment_id INTEGER,
+      equipment_code TEXT,
+      equipment_name TEXT NOT NULL,
+      issue_type TEXT CHECK(issue_type IN ('DAMAGED', 'LOST')) NOT NULL DEFAULT 'DAMAGED',
+      quantity INTEGER NOT NULL DEFAULT 1,
+      description TEXT,
+      status TEXT CHECK(status IN ('OPEN', 'RESOLVED')) NOT NULL DEFAULT 'OPEN',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
   `);

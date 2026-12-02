@@ -24,3 +24,9 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* ซ่อนไอคอนดวงตาเริ่มต้นของเบราว์เซอร์ (เช่น Microsoft Edge บน Windows) ไม่ให้ซ้อนกับปุ่มดวงตาของระบบ */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}

@@ -5,9 +5,10 @@ import {
   CheckSquare, CheckCircle2, XCircle, AlertCircle, Clock, 
   Calendar, Search, Filter, RefreshCw, Eye, User, Phone, 
   Building, Package, Box, Boxes, ArrowRight, MessageSquare, 
-  Send, ShieldAlert, Sparkles, X, ChevronRight, FileText, Check
+  Send, ShieldAlert, Sparkles, X, ChevronRight, FileText, Check, QrCode, Trash2
 } from 'lucide-react';
 import { BorrowRequestRecord, BorrowRequestItemDetail } from './EquipmentReservationView';
+import EquipmentPreparationModal from './EquipmentPreparationModal';
 
 interface BorrowApprovalViewProps {
   currentUser?: any;
@@ -24,7 +25,17 @@ export default function BorrowApprovalView({ currentUser }: BorrowApprovalViewPr
   const [selectedRequest, setSelectedRequest] = useState<BorrowRequestRecord | null>(null);
   const [approveModalItem, setApproveModalItem] = useState<BorrowRequestRecord | null>(null);
   const [rejectModalItem, setRejectModalItem] = useState<BorrowRequestRecord | null>(null);
+  const [prepModalRequest, setPrepModalRequest] = useState<BorrowRequestRecord | null>(null);
+  const [handoverModalItem, setHandoverModalItem] = useState<BorrowRequestRecord | null>(null);
+  const [deleteModalItem, setDeleteModalItem] = useState<BorrowRequestRecord | null>(null);
+  const [handoverNote, setHandoverNote] = useState('');
   const [adminNote, setAdminNote] = useState('');
+  const [isRescheduleMode, setIsRescheduleMode] = useState(false);
+  const [editBorrowDate, setEditBorrowDate] = useState('');
+  const [editBorrowTime, setEditBorrowTime] = useState('');
+  const [editReturnDate, setEditReturnDate] = useState('');
+  const [editReturnTime, setEditReturnTime] = useState('');
+  const [approveFormError, setApproveFormError] = useState<string | null>(null);
   const [submittingAction, setSubmittingAction] = useState(false);
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
@@ -69,9 +80,28 @@ export default function BorrowApprovalView({ currentUser }: BorrowApprovalViewPr
   const rejectedCount = requests.filter(r => r.status === 'REJECTED').length;
   const borrowedCount = requests.filter(r => r.status === 'BORROWED').length;
 
-  // Handle Approve Request
+  // เปิดหน้าต่างยืนยันอนุมัติ / ปรับเวลานัดหมาย
+  const openApproveModal = (req: BorrowRequestRecord, startInReschedule = false) => {
+    const srcBorrow = (req.proposed_borrow_date || req.borrow_date || '').trim();
+    const bParts = srcBorrow.split(/\s+/);
+    setEditBorrowDate(bParts[0] || '');
+    setEditBorrowTime(bParts[1] || '');
+
+    const srcReturn = (req.proposed_return_date || req.return_date || '').trim();
+    const rParts = srcReturn.split(/\s+/);
+    setEditReturnDate(rParts[0] || '');
+    setEditReturnTime(rParts[1] || '');
+
+    setIsRescheduleMode(startInReschedule || req.reschedule_status === 'PENDING_USER');
+    setAdminNote('');
+    setApproveFormError(null);
+    setApproveModalItem(req);
+  };
+
+  // กดปุ่มอนุมัติปกติ (ยืนยันตามเวลาเดิมของผู้ยื่นคำขอ)
   const handleConfirmApprove = async () => {
     if (!approveModalItem) return;
+    setApproveFormError(null);
     setSubmittingAction(true);
 
     try {
@@ -81,7 +111,9 @@ export default function BorrowApprovalView({ currentUser }: BorrowApprovalViewPr
         body: JSON.stringify({
           action: 'APPROVE',
           request_id: approveModalItem.id,
-          admin_note: adminNote.trim() || 'อนุมัติการยืมเรียบร้อยแล้ว นักศึกษาสามารถมารับอุปกรณ์ได้ตามวันเวลาที่นัดหมาย',
+          admin_note:
+            adminNote.trim() ||
+            'อนุมัติการยืมเรียบร้อยแล้ว นักศึกษาสามารถมารับอุปกรณ์ได้ตามวันเวลาที่นัดหมาย',
         }),
       });
 
@@ -91,6 +123,58 @@ export default function BorrowApprovalView({ currentUser }: BorrowApprovalViewPr
       setNotification({
         type: 'success',
         message: `อนุมัติคำขอ "${approveModalItem.title || approveModalItem.request_no}" เรียบร้อยแล้ว`,
+      });
+      setApproveModalItem(null);
+      setAdminNote('');
+      fetchRequests(true);
+    } catch (err: any) {
+      setNotification({ type: 'error', message: err.message });
+    } finally {
+      setSubmittingAction(false);
+      setTimeout(() => setNotification(null), 5000);
+    }
+  };
+
+  // กดปุ่มส่งเวลานัดใหม่กลับให้ User เจ้าของรายการยืนยัน
+  const handleSendReschedule = async () => {
+    if (!approveModalItem) return;
+    setApproveFormError(null);
+
+    if (!editBorrowDate || !editReturnDate) {
+      setApproveFormError('กรุณาระบุวันที่นัดรับและวันที่ส่งคืนใหม่ให้ครบถ้วน');
+      return;
+    }
+
+    if (new Date(editReturnDate) < new Date(editBorrowDate)) {
+      setApproveFormError('วันที่กำหนดส่งคืนต้องไม่ก่อนวันที่นัดรับอุปกรณ์');
+      return;
+    }
+
+    const composedBorrow = editBorrowTime ? `${editBorrowDate} ${editBorrowTime}` : editBorrowDate;
+    const composedReturn = editReturnTime ? `${editReturnDate} ${editReturnTime}` : editReturnDate;
+
+    setSubmittingAction(true);
+    try {
+      const res = await fetch('/api/borrow', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'PROPOSE_SCHEDULE',
+          request_id: approveModalItem.id,
+          proposed_borrow_date: composedBorrow,
+          proposed_return_date: composedReturn,
+          reschedule_note:
+            adminNote.trim() ||
+            `เจ้าหน้าที่ขอเปลี่ยนเวลานัดรับเป็น ${composedBorrow} และกำหนดส่งคืน ${composedReturn}`,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'ไม่สามารถส่งคำขอเปลี่ยนเวลาได้');
+
+      setNotification({
+        type: 'success',
+        message: `ส่งคำขอเปลี่ยนเวลานัดรับ-ส่งคืนกลับไปยัง "${approveModalItem.user_name}" เพื่อกดยืนยันเรียบร้อยแล้ว`,
       });
       setApproveModalItem(null);
       setAdminNote('');
@@ -137,17 +221,24 @@ export default function BorrowApprovalView({ currentUser }: BorrowApprovalViewPr
     }
   };
 
-  // Handle Handover (ส่งมอบอุปกรณ์)
-  const handleHandover = async (req: BorrowRequestRecord) => {
-    if (!confirm(`ยืนยันการส่งมอบอุปกรณ์ให้แก่ "${req.user_name}" (${req.user_student_id}) ?`)) return;
+  // เปิดหน้าต่างยืนยันการส่งมอบอุปกรณ์กลางจอ
+  const handleHandover = (req: BorrowRequestRecord) => {
+    setHandoverNote('');
+    setHandoverModalItem(req);
+  };
+
+  // กดยืนยันการส่งมอบอุปกรณ์จริงจากหน้าต่างกลางจอ
+  const handleConfirmHandover = async () => {
+    if (!handoverModalItem) return;
+    setSubmittingAction(true);
     try {
       const res = await fetch('/api/borrow', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'HANDOVER',
-          request_id: req.id,
-          admin_note: 'ส่งมอบอุปกรณ์ให้แก่นักศึกษาแล้ว',
+          request_id: handoverModalItem.id,
+          admin_note: handoverNote.trim() || 'ส่งมอบอุปกรณ์ให้แก่นักศึกษาแล้ว',
         }),
       });
       const data = await res.json();
@@ -155,12 +246,40 @@ export default function BorrowApprovalView({ currentUser }: BorrowApprovalViewPr
 
       setNotification({
         type: 'success',
-        message: `บันทึกการส่งมอบอุปกรณ์สำหรับคำขอ "${req.request_no}" เรียบร้อยแล้ว`,
+        message: `บันทึกการส่งมอบอุปกรณ์สำหรับคำขอ "${handoverModalItem.title || handoverModalItem.request_no}" เรียบร้อยแล้ว`,
       });
+      setHandoverModalItem(null);
+      setHandoverNote('');
       fetchRequests(true);
     } catch (err: any) {
       setNotification({ type: 'error', message: err.message });
     } finally {
+      setSubmittingAction(false);
+      setTimeout(() => setNotification(null), 5000);
+    }
+  };
+
+  // ลบรายการคำขอยืมที่มีสถานะ ไม่อนุมัติ (REJECTED)
+  const handleConfirmDelete = async () => {
+    if (!deleteModalItem) return;
+    setSubmittingAction(true);
+    try {
+      const res = await fetch(`/api/borrow?id=${deleteModalItem.id}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'ไม่สามารถลบรายการคำขอได้');
+
+      setNotification({
+        type: 'success',
+        message: `ลบรายการคำขอ "${deleteModalItem.title || deleteModalItem.request_no}" เรียบร้อยแล้ว`,
+      });
+      setDeleteModalItem(null);
+      fetchRequests(true);
+    } catch (err: any) {
+      setNotification({ type: 'error', message: err.message });
+    } finally {
+      setSubmittingAction(false);
       setTimeout(() => setNotification(null), 5000);
     }
   };
@@ -177,9 +296,25 @@ export default function BorrowApprovalView({ currentUser }: BorrowApprovalViewPr
   };
 
   // Status Badge Helper
-  const renderStatusBadge = (status: string) => {
+  const renderStatusBadge = (status: string, prepStatus?: string, rescheduleStatus?: string) => {
     switch (status) {
       case 'PENDING':
+        if (rescheduleStatus === 'PENDING_USER') {
+          return (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-blue-50 text-blue-700 border border-blue-300 shadow-2xs">
+              <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
+              รอผู้ยืมยืนยันเวลาใหม่
+            </span>
+          );
+        }
+        if (rescheduleStatus === 'USER_COUNTERED') {
+          return (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-purple-50 text-purple-700 border border-purple-300 shadow-2xs">
+              <span className="w-2 h-2 rounded-full bg-purple-600 animate-pulse" />
+              ผู้ยืมเสนอเวลาใหม่
+            </span>
+          );
+        }
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-amber-50 text-amber-700 border border-amber-200 shadow-2xs">
             <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
@@ -187,10 +322,26 @@ export default function BorrowApprovalView({ currentUser }: BorrowApprovalViewPr
           </span>
         );
       case 'APPROVED':
+        if (prepStatus === 'READY') {
+          return (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-emerald-50 text-emerald-700 border border-emerald-300 shadow-2xs">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              จัดเตรียมครบแล้ว (พร้อมส่งมอบ)
+            </span>
+          );
+        }
+        if (prepStatus === 'PARTIAL') {
+          return (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-orange-50 text-orange-700 border border-orange-300 shadow-2xs">
+              <span className="w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
+              กำลังจัดเตรียมอุปกรณ์
+            </span>
+          );
+        }
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs">
-            <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            อนุมัติแล้ว
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-indigo-50 text-indigo-700 border border-indigo-200 shadow-2xs">
+            <span className="w-2 h-2 rounded-full bg-indigo-500" />
+            อนุมัติแล้ว (รอจัดเตรียม)
           </span>
         );
       case 'BORROWED':
@@ -614,29 +765,39 @@ export default function BorrowApprovalView({ currentUser }: BorrowApprovalViewPr
                             <Calendar className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                             <span>ส่งคืน: {req.return_date || '-'}</span>
                           </div>
+                          {req.reschedule_status === 'PENDING_USER' && req.proposed_borrow_date && (
+                            <div className="mt-1 p-2 rounded-lg bg-blue-50 border border-blue-200 text-[11px] text-blue-800 space-y-0.5">
+                              <p className="font-black text-blue-700">เสนอเวลาใหม่รอผู้ยืมยืนยัน:</p>
+                              <p>รับ: {req.proposed_borrow_date}</p>
+                              <p>คืน: {req.proposed_return_date}</p>
+                            </div>
+                          )}
                         </div>
                       </td>
 
                       {/* สถานะ */}
                       <td className="px-6 py-4.5 text-center">
-                        {renderStatusBadge(req.status)}
+                        {renderStatusBadge(req.status, req.prep_status, req.reschedule_status)}
                       </td>
 
                       {/* การจัดการของเจ้าหน้าที่ (Admin Actions) */}
                       <td className="px-6 py-4.5 text-center">
                         {isPending ? (
                           <div className="flex items-center justify-center gap-2">
-                            {/* ปุ่มอนุมัติ */}
+                            {/* ปุ่มอนุมัติ / ปรับเวลา */}
                             <button
                               type="button"
-                              onClick={() => {
-                                setAdminNote('');
-                                setApproveModalItem(req);
-                              }}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-black shadow-sm shadow-emerald-500/20 transition-all cursor-pointer"
+                              onClick={() => openApproveModal(req)}
+                              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl active:scale-95 text-white text-xs font-black shadow-sm transition-all cursor-pointer ${
+                                req.reschedule_status === 'PENDING_USER'
+                                  ? 'bg-blue-600 hover:bg-blue-700 shadow-blue-500/20'
+                                  : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20'
+                              }`}
                             >
                               <Check className="w-3.5 h-3.5 stroke-[3]" />
-                              <span>อนุมัติ</span>
+                              <span>
+                                {req.reschedule_status === 'PENDING_USER' ? 'แก้ไขเวลานัด' : 'อนุมัติ'}
+                              </span>
                             </button>
 
                             {/* ปุ่มไม่อนุมัติ */}
@@ -664,15 +825,41 @@ export default function BorrowApprovalView({ currentUser }: BorrowApprovalViewPr
                           </div>
                         ) : isApproved ? (
                           <div className="flex items-center justify-center gap-2">
-                            {/* ปุ่มส่งมอบอุปกรณ์ */}
-                            <button
-                              type="button"
-                              onClick={() => handleHandover(req)}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-sm transition-all cursor-pointer"
-                            >
-                              <Package className="w-3.5 h-3.5" />
-                              <span>ส่งมอบอุปกรณ์</span>
-                            </button>
+                            {req.prep_status !== 'READY' ? (
+                              /* ปุ่มจัดเตรียมอุปกรณ์ = สีส้ม */
+                              <button
+                                type="button"
+                                onClick={() => setPrepModalRequest(req)}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-black shadow-sm shadow-orange-500/20 transition-all active:scale-95 cursor-pointer"
+                              >
+                                <QrCode className="w-3.5 h-3.5" />
+                                <span>
+                                  {req.prep_status === 'PARTIAL'
+                                    ? 'จัดเตรียมต่อ'
+                                    : 'จัดเตรียมอุปกรณ์'}
+                                </span>
+                              </button>
+                            ) : (
+                              <>
+                                {/* ปุ่มส่งมอบอุปกรณ์ = สีเขียว */}
+                                <button
+                                  type="button"
+                                  onClick={() => handleHandover(req)}
+                                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm shadow-emerald-500/20 transition-all active:scale-95 cursor-pointer"
+                                >
+                                  <Package className="w-3.5 h-3.5" />
+                                  <span>ส่งมอบอุปกรณ์</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setPrepModalRequest(req)}
+                                  title="ตรวจสอบรายการที่จัดเตรียมแล้ว"
+                                  className="p-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 transition-colors cursor-pointer"
+                                >
+                                  <QrCode className="w-4 h-4" />
+                                </button>
+                              </>
+                            )}
 
                             <button
                               type="button"
@@ -684,14 +871,27 @@ export default function BorrowApprovalView({ currentUser }: BorrowApprovalViewPr
                             </button>
                           </div>
                         ) : (
-                          <button
-                            type="button"
-                            onClick={() => setSelectedRequest(req)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all cursor-pointer"
-                          >
-                            <Eye className="w-3.5 h-3.5 text-slate-500" />
-                            <span>ดูข้อมูล</span>
-                          </button>
+                          <div className="flex items-center justify-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedRequest(req)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5 text-slate-500" />
+                              <span>ดูข้อมูล</span>
+                            </button>
+
+                            {req.status === 'REJECTED' && (
+                              <button
+                                type="button"
+                                onClick={() => setDeleteModalItem(req)}
+                                title="ลบรายการที่ไม่อนุมัติ"
+                                className="p-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 active:scale-95 transition-all cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -703,82 +903,254 @@ export default function BorrowApprovalView({ currentUser }: BorrowApprovalViewPr
         </div>
       </div>
 
-      {/* 5. MODAL: ยืนยันการอนุมัติคำขอ (Approve Modal) */}
-      {approveModalItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="relative bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden">
-            <div className="h-2 bg-gradient-to-r from-emerald-500 to-teal-500" />
-            
-            <div className="p-6">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mb-4">
-                <CheckCircle2 className="w-7 h-7" />
-              </div>
+      {/* 5. MODAL: ยืนยันการอนุมัติคำขอ (แยกปุ่มกำหนดเวลานัดใหม่อยู่ซ้ายล่าง ไม่บังคับเปลี่ยน) */}
+      {approveModalItem && (() => {
+        const composedBorrow = editBorrowTime ? `${editBorrowDate} ${editBorrowTime}` : editBorrowDate;
+        const composedReturn = editReturnTime ? `${editReturnDate} ${editReturnTime}` : editReturnDate;
+        const origBorrow = (approveModalItem.borrow_date || '').trim();
+        const origReturn = (approveModalItem.return_date || '').trim();
 
-              <h3 className="text-lg font-black text-slate-900">
-                ยืนยันการอนุมัติคำขอยืมอุปกรณ์
-              </h3>
-              <p className="text-xs text-slate-500 mt-1">
-                โปรดตรวจสอบข้อมูลก่อนยืนยันการอนุมัติเพื่อแจ้งเตือนนักศึกษา
-              </p>
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
+            <div className="relative bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden my-auto">
+              <div
+                className={`h-2 transition-colors ${
+                  isRescheduleMode
+                    ? 'bg-gradient-to-r from-blue-600 to-indigo-600'
+                    : 'bg-gradient-to-r from-emerald-500 to-teal-500'
+                }`}
+              />
 
-              {/* สรุปข้อมูลคำขอ */}
-              <div className="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-slate-500 font-bold">ชื่อรายการ:</span>
-                  <span className="font-extrabold text-slate-900">{approveModalItem.title || approveModalItem.request_no}</span>
+              <div className="p-6 max-h-[90vh] overflow-y-auto">
+                {/* Header */}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 transition-colors ${
+                        isRescheduleMode
+                          ? 'bg-blue-50 text-blue-600 border-blue-200'
+                          : 'bg-emerald-50 text-emerald-600 border-emerald-200'
+                      }`}
+                    >
+                      {isRescheduleMode ? (
+                        <Clock className="w-6 h-6" />
+                      ) : (
+                        <CheckCircle2 className="w-7 h-7" />
+                      )}
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-black text-slate-900">
+                        {isRescheduleMode
+                          ? 'กำหนดวัน-เวลานัดรับและส่งคืนใหม่'
+                          : 'ยืนยันการอนุมัติคำขอยืมอุปกรณ์'}
+                      </h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {isRescheduleMode
+                          ? 'เลือกวัน-เวลาที่สะดวกแล้วส่งคำขอกลับไปให้ผู้ยืมกดยืนยัน'
+                          : 'โปรดตรวจสอบข้อมูลก่อนยืนยันการอนุมัติเพื่อแจ้งเตือนนักศึกษา'}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setApproveModalItem(null)}
+                    className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500 font-bold">ผู้ยื่นคำขอ:</span>
-                  <span className="font-extrabold text-slate-900">{approveModalItem.user_name} ({approveModalItem.user_student_id})</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500 font-bold">วัน-เวลานัดรับ:</span>
-                  <span className="font-extrabold text-blue-700">{approveModalItem.borrow_date || '-'}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500 font-bold">จำนวนอุปกรณ์:</span>
-                  <span className="font-extrabold text-slate-900">{approveModalItem.quantity} ชิ้น</span>
-                </div>
-              </div>
 
-              {/* ข้อความบันทึกของเจ้าหน้าที่ (Admin Note) */}
-              <div className="mt-4">
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  ข้อความบันทึก/คำแนะนำแก่นักศึกษา (ไม่บังคับ):
-                </label>
-                <textarea
-                  rows={2}
-                  value={adminNote}
-                  onChange={(e) => setAdminNote(e.target.value)}
-                  placeholder="เช่น มารับอุปกรณ์ได้ที่เคาน์เตอร์ FabLab ชั้น 2 พร้อมบัตรนักศึกษา..."
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white resize-none"
-                />
-              </div>
+                {approveFormError && (
+                  <div className="mt-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{approveFormError}</span>
+                  </div>
+                )}
 
-              {/* Action Buttons */}
-              <div className="mt-6 flex items-center justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setApproveModalItem(null)}
-                  disabled={submittingAction}
-                  className="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all cursor-pointer"
-                >
-                  ยกเลิก
-                </button>
-                <button
-                  type="button"
-                  onClick={handleConfirmApprove}
-                  disabled={submittingAction}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-md shadow-emerald-500/25 transition-all cursor-pointer"
-                >
-                  <Check className="w-4 h-4 stroke-[3]" />
-                  <span>{submittingAction ? 'กำลังบันทึก...' : 'ยืนยันอนุมัติคำขอ'}</span>
-                </button>
+                {/* สรุปข้อมูลคำขอ (แสดงแบบเรียบง่ายในโหมดอนุมัติปกติ) */}
+                <div className="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-500 font-bold">ชื่อรายการ:</span>
+                    <span className="font-extrabold text-slate-900 text-right">
+                      {approveModalItem.title || approveModalItem.request_no}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-500 font-bold">ผู้ยื่นคำขอ:</span>
+                    <span className="font-extrabold text-slate-900 text-right">
+                      {approveModalItem.user_name} ({approveModalItem.user_student_id})
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-500 font-bold">วัน-เวลานัดรับ:</span>
+                    <span className="font-extrabold text-blue-700">{origBorrow || '-'}</span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-500 font-bold">กำหนดส่งคืน:</span>
+                    <span className="font-extrabold text-indigo-700">{origReturn || '-'}</span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-500 font-bold">จำนวนอุปกรณ์:</span>
+                    <span className="font-extrabold text-slate-900">{approveModalItem.quantity} ชิ้น</span>
+                  </div>
+                </div>
+
+                {/* แสดงช่องกำหนดเวลาใหม่ เฉพาะเมื่อกดปุ่ม "กำหนดเวลานัดใหม่" เท่านั้น */}
+                {isRescheduleMode && (
+                  <div className="mt-4 p-4 rounded-2xl bg-blue-50/60 border border-blue-200 space-y-3 animate-in fade-in duration-150">
+                    <span className="text-xs font-black text-blue-900 flex items-center gap-1.5">
+                      <Clock className="w-4 h-4 text-blue-600" />
+                      ระบุวัน-เวลานัดรับ & ส่งคืนใหม่ที่สะดวก:
+                    </span>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          วันที่นัดรับอุปกรณ์ <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="date"
+                          value={editBorrowDate}
+                          onChange={(e) => setEditBorrowDate(e.target.value)}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          เวลานัดรับอุปกรณ์
+                        </label>
+                        <input
+                          type="time"
+                          value={editBorrowTime}
+                          onChange={(e) => setEditBorrowTime(e.target.value)}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          วันที่กำหนดส่งคืน <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="date"
+                          value={editReturnDate}
+                          onChange={(e) => setEditReturnDate(e.target.value)}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          เวลากำหนดส่งคืน (ถ้ามี)
+                        </label>
+                        <input
+                          type="time"
+                          value={editReturnTime}
+                          onChange={(e) => setEditReturnTime(e.target.value)}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="p-2.5 rounded-xl bg-white border border-blue-200 text-[11px] text-blue-900">
+                      <span className="font-bold">เวลาที่จะส่งให้ผู้ยืมยืนยัน: </span>
+                      <span className="font-black text-blue-700">รับ {composedBorrow || '-'}</span>
+                      <span> • </span>
+                      <span className="font-black text-indigo-700">คืน {composedReturn || '-'}</span>
+                    </div>
+                  </div>
+                )}
+
+                {/* ข้อความบันทึกของเจ้าหน้าที่ (Admin Note) */}
+                <div className="mt-4">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    {isRescheduleMode
+                      ? 'เหตุผลที่ขอเปลี่ยนเวลานัด / ข้อความถึงผู้ยืม:'
+                      : 'ข้อความบันทึก/คำแนะนำแก่นักศึกษา (ไม่บังคับ):'}
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={adminNote}
+                    onChange={(e) => setAdminNote(e.target.value)}
+                    placeholder={
+                      isRescheduleMode
+                        ? 'เช่น ช่วงเวลาเดิมเจ้าหน้าที่ติดสอน ขอเลื่อนมารับช่วงบ่ายแทนนะครับ...'
+                        : 'เช่น มารับอุปกรณ์ได้ที่เคาน์เตอร์ FabLab ชั้น 2 พร้อมบัตรนักศึกษา...'
+                    }
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white resize-none"
+                  />
+                </div>
+
+                {/* Action Buttons: ซ้ายล่าง = ปุ่มกำหนดเวลานัดใหม่ / สลับกลับ, ขวาล่าง = ยกเลิก + ยืนยัน */}
+                <div className="mt-6 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+                  {/* ซ้ายล่าง: ปุ่มแยกสำหรับการกำหนด/เปลี่ยนเวลานัดหมาย */}
+                  {!isRescheduleMode ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setApproveFormError(null);
+                        setIsRescheduleMode(true);
+                      }}
+                      disabled={submittingAction}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-black transition-all cursor-pointer"
+                    >
+                      <Clock className="w-3.5 h-3.5 text-amber-600" />
+                      <span>กำหนดเวลานัดใหม่</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setApproveFormError(null);
+                        setIsRescheduleMode(false);
+                      }}
+                      disabled={submittingAction}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all cursor-pointer"
+                    >
+                      <span>← กลับหน้าอนุมัติปกติ</span>
+                    </button>
+                  )}
+
+                  {/* ขวาล่าง: ยกเลิก + ยืนยันอนุมัติ หรือ ส่งเวลานัดใหม่ */}
+                  <div className="flex items-center gap-2 ml-auto">
+                    <button
+                      type="button"
+                      onClick={() => setApproveModalItem(null)}
+                      disabled={submittingAction}
+                      className="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all cursor-pointer"
+                    >
+                      ยกเลิก
+                    </button>
+
+                    {!isRescheduleMode ? (
+                      <button
+                        type="button"
+                        onClick={handleConfirmApprove}
+                        disabled={submittingAction}
+                        className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-md shadow-emerald-500/25 transition-all cursor-pointer"
+                      >
+                        <Check className="w-4 h-4 stroke-[3]" />
+                        <span>{submittingAction ? 'กำลังบันทึก...' : 'ยืนยันอนุมัติคำขอ'}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleSendReschedule}
+                        disabled={submittingAction}
+                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-md shadow-blue-500/25 transition-all cursor-pointer"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        <span>{submittingAction ? 'กำลังส่งคำขอ...' : 'ส่งเวลานัดใหม่ให้ผู้ยืม'}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* 6. MODAL: ปฏิเสธคำขอ (Reject Modal) */}
       {rejectModalItem && (
@@ -863,7 +1235,7 @@ export default function BorrowApprovalView({ currentUser }: BorrowApprovalViewPr
                   <h3 className="text-lg font-black text-slate-900">
                     {selectedRequest.title || selectedRequest.equipment_name || 'รายละเอียดคำขอยืม'}
                   </h3>
-                  {renderStatusBadge(selectedRequest.status)}
+                  {renderStatusBadge(selectedRequest.status, selectedRequest.prep_status, selectedRequest.reschedule_status)}
                 </div>
                 <div className="flex items-center gap-2 text-xs text-slate-500 font-mono font-bold">
                   <span>{selectedRequest.request_no}</span>
@@ -1004,8 +1376,9 @@ export default function BorrowApprovalView({ currentUser }: BorrowApprovalViewPr
                     <button
                       type="button"
                       onClick={() => {
+                        const reqToApprove = selectedRequest;
                         setSelectedRequest(null);
-                        setApproveModalItem(selectedRequest);
+                        openApproveModal(reqToApprove);
                       }}
                       className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm transition-all cursor-pointer"
                     >
@@ -1023,6 +1396,34 @@ export default function BorrowApprovalView({ currentUser }: BorrowApprovalViewPr
                     </button>
                   </div>
                 )}
+                {selectedRequest.status === 'APPROVED' && selectedRequest.prep_status !== 'READY' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const reqToPrep = selectedRequest;
+                      setSelectedRequest(null);
+                      setPrepModalRequest(reqToPrep);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-black shadow-sm shadow-orange-500/20 transition-all cursor-pointer"
+                  >
+                    <QrCode className="w-4 h-4" />
+                    <span>จัดเตรียมอุปกรณ์ (สแกน QR)</span>
+                  </button>
+                )}
+                {selectedRequest.status === 'APPROVED' && selectedRequest.prep_status === 'READY' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const reqToHandover = selectedRequest;
+                      setSelectedRequest(null);
+                      handleHandover(reqToHandover);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm shadow-emerald-500/20 transition-all cursor-pointer"
+                  >
+                    <Package className="w-4 h-4" />
+                    <span>ส่งมอบอุปกรณ์</span>
+                  </button>
+                )}
               </div>
               <button
                 type="button"
@@ -1035,6 +1436,195 @@ export default function BorrowApprovalView({ currentUser }: BorrowApprovalViewPr
           </div>
         </div>
       )}
+
+      {/* 8. MODAL: ยืนยันการส่งมอบอุปกรณ์กลางจอ (Handover Confirmation Modal) */}
+      {handoverModalItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="relative bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden my-auto">
+            <div className="h-2 bg-gradient-to-r from-emerald-500 to-teal-500" />
+
+            <div className="p-6">
+              {/* Header */}
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center shrink-0">
+                    <Package className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-black text-slate-900">
+                      ยืนยันการส่งมอบอุปกรณ์
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      ตรวจสอบข้อมูลผู้รับมอบก่อนกดยืนยันการส่งมอบอุปกรณ์ออกจากห้องปฏิบัติการ
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setHandoverModalItem(null)}
+                  className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* สรุปรายละเอียดการส่งมอบ */}
+              <div className="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500 font-bold">ชื่อรายการ:</span>
+                  <span className="font-extrabold text-slate-900 text-right">
+                    {handoverModalItem.title || handoverModalItem.request_no}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500 font-bold">รหัสคำขอ:</span>
+                  <span className="font-mono font-extrabold text-slate-700">
+                    {handoverModalItem.request_no}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500 font-bold">ผู้รับมอบอุปกรณ์:</span>
+                  <span className="font-extrabold text-emerald-700 text-right">
+                    {handoverModalItem.user_name} ({handoverModalItem.user_student_id})
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500 font-bold">จำนวนที่ส่งมอบ:</span>
+                  <span className="font-extrabold text-slate-900">
+                    {handoverModalItem.quantity} ชิ้น (จัดเตรียมครบถ้วนแล้ว)
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500 font-bold">กำหนดส่งคืน:</span>
+                  <span className="font-extrabold text-indigo-700">
+                    {handoverModalItem.return_date || '-'}
+                  </span>
+                </div>
+              </div>
+
+              {/* หมายเหตุการส่งมอบ (ไม่บังคับ) */}
+              <div className="mt-4">
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  บันทึกหมายเหตุการส่งมอบ (ไม่บังคับ):
+                </label>
+                <textarea
+                  rows={2}
+                  value={handoverNote}
+                  onChange={(e) => setHandoverNote(e.target.value)}
+                  placeholder="เช่น นักศึกษามารับด้วยตนเอง ตรวจเช็คสภาพอุปกรณ์เรียบร้อย..."
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white resize-none"
+                />
+              </div>
+
+              {/* ปุ่มกด */}
+              <div className="mt-6 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setHandoverModalItem(null)}
+                  disabled={submittingAction}
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all cursor-pointer"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmHandover}
+                  disabled={submittingAction}
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-md shadow-emerald-500/25 transition-all cursor-pointer"
+                >
+                  <Check className="w-4 h-4 stroke-[3]" />
+                  <span>{submittingAction ? 'กำลังบันทึก...' : 'ยืนยันส่งมอบอุปกรณ์'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 8.5 MODAL: ยืนยันการลบรายการที่ไม่อนุมัติกลางจอ (Delete Confirmation Modal) */}
+      {deleteModalItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="relative bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden my-auto">
+            <div className="h-2 bg-rose-600" />
+
+            <div className="p-6">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center shrink-0">
+                    <Trash2 className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-black text-slate-900">
+                      ยืนยันการลบรายการคำขอ
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      รายการที่มีสถานะไม่อนุมัตินี้จะถูกลบออกจากระบบอย่างถาวร
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDeleteModalItem(null)}
+                  className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500 font-bold">ชื่อรายการ:</span>
+                  <span className="font-extrabold text-slate-900 text-right">
+                    {deleteModalItem.title || deleteModalItem.request_no}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500 font-bold">รหัสคำขอ:</span>
+                  <span className="font-mono font-bold text-slate-700">{deleteModalItem.request_no}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500 font-bold">ผู้ยื่นคำขอ:</span>
+                  <span className="font-extrabold text-slate-900 text-right">
+                    {deleteModalItem.user_name} ({deleteModalItem.user_student_id})
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-6 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setDeleteModalItem(null)}
+                  disabled={submittingAction}
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all cursor-pointer"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmDelete}
+                  disabled={submittingAction}
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-md shadow-rose-500/25 transition-all cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>{submittingAction ? 'กำลังลบ...' : 'ยืนยันการลบ'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 9. MODAL: จัดเตรียมอุปกรณ์ & สแกน QR Code ยืนยันทุกชิ้น */}
+      <EquipmentPreparationModal
+        isOpen={Boolean(prepModalRequest)}
+        request={prepModalRequest}
+        onClose={() => setPrepModalRequest(null)}
+        onSaved={(msg) => {
+          setNotification({ type: 'success', message: msg });
+          fetchRequests(true);
+          setTimeout(() => setNotification(null), 5000);
+        }}
+      />
     </div>
   );
 }

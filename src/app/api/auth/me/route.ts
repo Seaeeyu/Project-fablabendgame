@@ -21,7 +21,7 @@ export async function GET() {
 
     const db = getDB();
     const user = db.prepare(`
-      SELECT id, student_id, email, name, phone, role, department 
+      SELECT id, student_id, email, name, phone, role, department, avatar_url, created_at
       FROM users WHERE id = ?
     `).get(decoded.userId) as any;
 

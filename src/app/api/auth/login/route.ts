@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { identifier, password } = body;
+    const { identifier, password, rememberMe } = body;
 
     if (!identifier || !password) {
       return NextResponse.json(
@@ -48,14 +48,18 @@ export async function POST(request: Request) {
       );
     }
 
-    const token = signToken({
-      userId: user.id,
-      studentId: user.student_id,
-      email: user.email,
-      name: user.name,
-      role: user.role,
-      department: user.department
-    });
+    const isRemember = Boolean(rememberMe);
+    const token = signToken(
+      {
+        userId: user.id,
+        studentId: user.student_id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        department: user.department,
+      },
+      isRemember
+    );
 
     let redirectUrl = '/dashboard';
     if (user.role === 'ADMIN') {
@@ -72,9 +76,9 @@ export async function POST(request: Request) {
         email: user.email,
         name: user.name,
         role: user.role,
-        department: user.department
+        department: user.department,
       },
-      redirectUrl
+      redirectUrl,
     });
 
     response.cookies.set('fablab_token', token, {
@@ -82,7 +86,7 @@ export async function POST(request: Request) {
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       path: '/',
-      maxAge: 60 * 60 * 24 * 7
+      ...(isRemember ? { maxAge: 60 * 60 * 24 * 30 } : {}),
     });
 
     return response;

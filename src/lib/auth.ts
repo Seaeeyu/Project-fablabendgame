@@ -11,8 +11,8 @@ export interface TokenPayload {
   department?: string;
 }
 
-export function signToken(payload: TokenPayload): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
+export function signToken(payload: TokenPayload, rememberMe = false): string {
+  return jwt.sign(payload, JWT_SECRET, { expiresIn: rememberMe ? '30d' : '1d' });
 }
 
 export function verifyToken(token: string): TokenPayload | null {

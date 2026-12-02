@@ -1,17 +1,32 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ShieldCheck, UserCheck, Wrench, ArrowRight, Lock, User, AlertCircle, CheckCircle2, Sparkles } from 'lucide-react';
+import { ShieldCheck, UserCheck, Wrench, ArrowRight, Lock, User, AlertCircle, CheckCircle2, Sparkles, Eye, EyeOff } from 'lucide-react';
 
 export default function LoginPage() {
   const router = useRouter();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  // โหลด Username ที่เคยกด "จดจำฉัน" ไว้
+  useEffect(() => {
+    try {
+      const savedId = localStorage.getItem('fablab_remember_identifier');
+      if (savedId) {
+        setIdentifier(savedId);
+        setRememberMe(true);
+      }
+    } catch {
+      // ignore storage error
+    }
+  }, []);
 
   // Quick fill demo helper
   const handleQuickFill = (role: 'USER' | 'ADMIN' | 'SUPER_ADMIN') => {
@@ -34,13 +49,23 @@ export default function LoginPage() {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier, password }),
+        body: JSON.stringify({ identifier, password, rememberMe }),
       });
 
       const data = await res.json();
 
       if (!res.ok) {
         throw new Error(data.error || 'เข้าสู่ระบบไม่สำเร็จ');
+      }
+
+      try {
+        if (rememberMe) {
+          localStorage.setItem('fablab_remember_identifier', identifier.trim());
+        } else {
+          localStorage.removeItem('fablab_remember_identifier');
+        }
+      } catch {
+        // ignore storage error
       }
 
       setSuccess(`เข้าสู่ระบบสำเร็จในบทบาท: ${data.user.role} กำลังเปลี่ยนหน้า...`);
@@ -115,24 +140,46 @@ export default function LoginPage() {
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                รหัสผ่าน
+                Password
               </label>
               <div className="relative rounded-xl">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                   <Lock className="h-4 w-4" />
                 </div>
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white focus:border-transparent transition-all text-sm"
+                  placeholder="กรุณากรอก Password"
+                  className="w-full pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white focus:border-transparent transition-all text-sm [&::-ms-reveal]:hidden [&::-ms-clear]:hidden"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  title={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
               </div>
             </div>
 
-            <div className="pt-2">
+            <div className="flex items-center justify-end pt-0.5">
+              <label className="inline-flex items-center gap-2 cursor-pointer select-none group">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600 cursor-pointer accent-blue-600"
+                />
+                <span className="text-xs font-semibold text-slate-600 group-hover:text-slate-900 transition-colors">
+                  Remember me
+                </span>
+              </label>
+            </div>
+
+            <div className="pt-1">
               <button
                 type="submit"
                 disabled={loading}

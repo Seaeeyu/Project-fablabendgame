@@ -36,6 +36,18 @@ export interface BorrowRequestRecord {
   return_date: string;
   purpose: string;
   status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'BORROWED' | 'RETURNED' | 'OVERDUE';
+  prep_status?: 'NONE' | 'PARTIAL' | 'READY';
+  prepared_items_json?: string;
+  reschedule_status?: 'NONE' | 'PENDING_USER' | 'CONFIRMED_BY_USER' | 'USER_COUNTERED' | 'DECLINED_BY_USER';
+  proposed_borrow_date?: string;
+  proposed_return_date?: string;
+  reschedule_note?: string;
+  return_req_status?: 'NONE' | 'PENDING_INSPECTION' | 'WAITING_DROP_OFF' | 'INSPECTING' | 'RESCHEDULE_RETURN' | 'CONFIRMED_RETURN_TIME' | 'PARTIAL_CHECK' | 'COMPLETED';
+  return_appointment_date?: string;
+  proposed_return_appt?: string;
+  return_note?: string;
+  returned_items_json?: string;
+  returned_at?: string;
   admin_note?: string;
   title?: string;
   items_json?: string;
@@ -60,6 +72,18 @@ export default function EquipmentReservationView({ currentUser }: EquipmentReser
   // Modal State for viewing equipment details or request details
   const [detailItem, setDetailItem] = useState<EquipmentData | null>(null);
   const [selectedRequest, setSelectedRequest] = useState<BorrowRequestRecord | null>(null);
+
+  // Modal State สำหรับให้ User เจ้าของรายการกดยืนยัน / เสนอเวลาใหม่ เมื่อ Admin ขอเลื่อนเวลา
+  const [rescheduleTarget, setRescheduleTarget] = useState<BorrowRequestRecord | null>(null);
+  const [isCounterMode, setIsCounterMode] = useState(false);
+  const [counterBorrowDate, setCounterBorrowDate] = useState('');
+  const [counterBorrowTime, setCounterBorrowTime] = useState('');
+  const [counterReturnDate, setCounterReturnDate] = useState('');
+  const [counterReturnTime, setCounterReturnTime] = useState('');
+  const [counterUserNote, setCounterUserNote] = useState('');
+  const [respondingSchedule, setRespondingSchedule] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<BorrowRequestRecord | null>(null);
+  const [deletingRequest, setDeletingRequest] = useState(false);
 
   // Modal State for creating borrow request
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -340,9 +364,132 @@ export default function EquipmentReservationView({ currentUser }: EquipmentReser
     }
   };
 
-  const renderStatusBadge = (status: string) => {
+  const isRequestOwner = (req: BorrowRequestRecord) => {
+    if (!currentUser) return true;
+    return (
+      Number(currentUser.id) === Number(req.user_id) ||
+      (currentUser.student_id && currentUser.student_id === req.user_student_id)
+    );
+  };
+
+  const openRescheduleConfirmModal = (req: BorrowRequestRecord) => {
+    const srcBorrow = (req.proposed_borrow_date || req.borrow_date || '').trim();
+    const bParts = srcBorrow.split(/\s+/);
+    setCounterBorrowDate(bParts[0] || '');
+    setCounterBorrowTime(bParts[1] || '');
+
+    const srcReturn = (req.proposed_return_date || req.return_date || '').trim();
+    const rParts = srcReturn.split(/\s+/);
+    setCounterReturnDate(rParts[0] || '');
+    setCounterReturnTime(rParts[1] || '');
+
+    setCounterUserNote('');
+    setIsCounterMode(false);
+    setRescheduleTarget(req);
+  };
+
+  const handleRespondSchedule = async (decision: 'ACCEPT' | 'COUNTER' | 'CANCEL') => {
+    if (!rescheduleTarget) return;
+    if (decision === 'CANCEL' && !confirm('คุณต้องการยกเลิกคำขอยืมรายการนี้ใช่หรือไม่?')) {
+      return;
+    }
+
+    const composedCounterBorrow = counterBorrowTime
+      ? `${counterBorrowDate} ${counterBorrowTime}`
+      : counterBorrowDate;
+    const composedCounterReturn = counterReturnTime
+      ? `${counterReturnDate} ${counterReturnTime}`
+      : counterReturnDate;
+
+    if (decision === 'COUNTER') {
+      if (!counterBorrowDate || !counterReturnDate) {
+        alert('กรุณาระบุวันที่นัดรับและวันที่ส่งคืนที่คุณสะดวก');
+        return;
+      }
+      if (new Date(counterReturnDate) < new Date(counterBorrowDate)) {
+        alert('วันที่กำหนดส่งคืนต้องไม่ก่อนวันที่นัดรับอุปกรณ์');
+        return;
+      }
+    }
+
+    setRespondingSchedule(true);
+    try {
+      const res = await fetch('/api/borrow', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'RESPOND_SCHEDULE',
+          request_id: rescheduleTarget.id,
+          decision,
+          counter_borrow_date: composedCounterBorrow,
+          counter_return_date: composedCounterReturn,
+          user_note: counterUserNote,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'ไม่สามารถส่งคำตอบรับได้');
+
+      setSuccessMessage(data.message || 'บันทึกการตอบรับเวลานัดหมายเรียบร้อยแล้ว');
+      setRescheduleTarget(null);
+      fetchRequests();
+      fetchAvailableEquipment();
+      setTimeout(() => setSuccessMessage(null), 5000);
+    } catch (err: any) {
+      alert(err.message);
+    } finally {
+      setRespondingSchedule(false);
+    }
+  };
+
+  const handleConfirmDeleteRejected = async () => {
+    if (!deleteTarget) return;
+    setDeletingRequest(true);
+    try {
+      const res = await fetch(`/api/borrow?id=${deleteTarget.id}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'ไม่สามารถลบรายการได้');
+
+      setSuccessMessage(`ลบรายการ "${deleteTarget.title || deleteTarget.request_no}" เรียบร้อยแล้ว`);
+      setDeleteTarget(null);
+      fetchRequests();
+      setTimeout(() => setSuccessMessage(null), 5000);
+    } catch (err: any) {
+      alert(err.message);
+    } finally {
+      setDeletingRequest(false);
+    }
+  };
+
+  const pendingOwnerReschedules = requestsList.filter(
+    (r) => r.status === 'PENDING' && r.reschedule_status === 'PENDING_USER' && isRequestOwner(r)
+  );
+
+  const renderStatusBadge = (
+    status: string,
+    prepStatus?: string,
+    rescheduleStatus?: string,
+    owner?: boolean
+  ) => {
     switch (status) {
       case 'PENDING':
+        if (rescheduleStatus === 'PENDING_USER') {
+          return (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-blue-50 text-blue-700 border border-blue-300">
+              <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
+              {owner ? 'รอคุณยืนยันเวลาใหม่' : 'รอผู้ยืมยืนยันเวลาใหม่'}
+            </span>
+          );
+        }
+        if (rescheduleStatus === 'USER_COUNTERED') {
+          return (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200">
+              <span className="w-2 h-2 rounded-full bg-purple-500 animate-pulse" />
+              ส่งเวลาใหม่ให้เจ้าหน้าที่แล้ว
+            </span>
+          );
+        }
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
             <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
@@ -350,6 +497,14 @@ export default function EquipmentReservationView({ currentUser }: EquipmentReser
           </span>
         );
       case 'APPROVED':
+        if (prepStatus === 'READY') {
+          return (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-300">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              จัดเตรียมครบแล้ว (พร้อมรับ)
+            </span>
+          );
+        }
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
             <span className="w-2 h-2 rounded-full bg-emerald-500" />
@@ -412,6 +567,32 @@ export default function EquipmentReservationView({ currentUser }: EquipmentReser
         <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-3 shadow-xs animate-in fade-in slide-in-from-top-2">
           <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
           <span>{successMessage}</span>
+        </div>
+      )}
+
+      {/* แจ้งเตือนเมื่อ Admin ส่งคำขอเปลี่ยนวัน-เวลานัดรับหรือส่งคืนกลับมาหาเจ้าของรายการ */}
+      {pendingOwnerReschedules.length > 0 && (
+        <div className="p-4 rounded-2xl bg-blue-50 border-2 border-blue-300 text-blue-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs animate-in fade-in">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+              <Clock className="w-5 h-5 animate-pulse" />
+            </div>
+            <div>
+              <p className="text-xs sm:text-sm font-black text-blue-950">
+                เจ้าหน้าที่ขอปรับเปลี่ยนวัน-เวลานัดรับ/คืนอุปกรณ์ ({pendingOwnerReschedules.length} รายการ)
+              </p>
+              <p className="text-xs text-blue-700 font-medium mt-0.5">
+                กรุณาตรวจสอบวัน-เวลาใหม่ที่เจ้าหน้าที่เสนอ และกดยืนยันเพื่อให้คำขอได้รับการอนุมัติทันที
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => openRescheduleConfirmModal(pendingOwnerReschedules[0])}
+            className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-sm transition-all cursor-pointer shrink-0"
+          >
+            ตรวจสอบ & ยืนยันเวลาใหม่
+          </button>
         </div>
       )}
 
@@ -563,38 +744,92 @@ export default function EquipmentReservationView({ currentUser }: EquipmentReser
 
                       {/* วัน-เวลานัดรับ */}
                       <td className="px-6 py-4.5">
-                        <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                          <Clock className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                          <span>{req.borrow_date || '-'}</span>
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                            <Clock className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                            <span className={req.reschedule_status === 'PENDING_USER' ? 'line-through text-slate-400' : ''}>
+                              {req.borrow_date || '-'}
+                            </span>
+                          </div>
+                          {req.reschedule_status === 'PENDING_USER' && req.proposed_borrow_date && (
+                            <p className="text-[11px] font-black text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200 inline-block">
+                              เวลาใหม่: {req.proposed_borrow_date}
+                            </p>
+                          )}
                         </div>
                       </td>
 
                       {/* กำหนดส่งคืน */}
                       <td className="px-6 py-4.5">
-                        <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                          <Calendar className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                          <span>{req.return_date || '-'}</span>
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                            <Calendar className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                            <span className={req.reschedule_status === 'PENDING_USER' ? 'line-through text-slate-400' : ''}>
+                              {req.return_date || '-'}
+                            </span>
+                          </div>
+                          {req.reschedule_status === 'PENDING_USER' && req.proposed_return_date && (
+                            <p className="text-[11px] font-black text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-200 inline-block">
+                              คืนใหม่: {req.proposed_return_date}
+                            </p>
+                          )}
                         </div>
                       </td>
 
                       {/* สถานะ */}
                       <td className="px-6 py-4.5 text-center">
-                        {renderStatusBadge(req.status)}
+                        {renderStatusBadge(
+                          req.status,
+                          req.prep_status,
+                          req.reschedule_status,
+                          isRequestOwner(req)
+                        )}
                       </td>
 
                       {/* รายละเอียด */}
                       <td className="px-8 py-4.5 text-right">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedRequest(req);
-                          }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:border-blue-300 bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-700 text-xs font-bold transition-all shadow-2xs cursor-pointer"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>ดูข้อมูล</span>
-                        </button>
+                        <div className="flex items-center justify-end gap-2">
+                          {req.status === 'PENDING' &&
+                            req.reschedule_status === 'PENDING_USER' &&
+                            isRequestOwner(req) && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openRescheduleConfirmModal(req);
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-sm transition-all cursor-pointer"
+                              >
+                                <Clock className="w-3.5 h-3.5" />
+                                <span>ยืนยันเวลาใหม่</span>
+                              </button>
+                            )}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedRequest(req);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:border-blue-300 bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-700 text-xs font-bold transition-all shadow-2xs cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>ดูข้อมูล</span>
+                          </button>
+
+                          {req.status === 'REJECTED' && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDeleteTarget(req);
+                              }}
+                              title="ลบรายการที่ไม่อนุมัติ"
+                              className="p-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 active:scale-95 transition-all cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -619,7 +854,12 @@ export default function EquipmentReservationView({ currentUser }: EquipmentReser
                   <h3 className="text-lg font-black text-slate-900">
                     {selectedRequest.title || selectedRequest.equipment_name || 'รายละเอียดคำขอยืม/เบิก'}
                   </h3>
-                  {renderStatusBadge(selectedRequest.status)}
+                  {renderStatusBadge(
+                    selectedRequest.status,
+                    selectedRequest.prep_status,
+                    selectedRequest.reschedule_status,
+                    isRequestOwner(selectedRequest)
+                  )}
                 </div>
                 <div className="flex items-center gap-2 text-xs text-slate-500">
                   <span className="font-mono font-bold bg-slate-100 px-2 py-0.5 rounded text-slate-600">
@@ -746,7 +986,24 @@ export default function EquipmentReservationView({ currentUser }: EquipmentReser
             </div>
 
             {/* Footer */}
-            <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end">
+            <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+              <div>
+                {selectedRequest.status === 'PENDING' &&
+                  selectedRequest.reschedule_status === 'PENDING_USER' &&
+                  isRequestOwner(selectedRequest) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const reqToConfirm = selectedRequest;
+                        setSelectedRequest(null);
+                        openRescheduleConfirmModal(reqToConfirm);
+                      }}
+                      className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-sm transition-all cursor-pointer"
+                    >
+                      ตรวจสอบ & ยืนยันเวลานัดใหม่
+                    </button>
+                  )}
+              </div>
               <button
                 type="button"
                 onClick={() => setSelectedRequest(null)}
@@ -754,6 +1011,273 @@ export default function EquipmentReservationView({ currentUser }: EquipmentReser
               >
                 ปิดหน้าต่าง
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 4.5 MODAL: เจ้าของรายการตรวจสอบและยืนยันเวลานัดรับ-ส่งคืนใหม่ที่ Admin เสนอมา */}
+      {rescheduleTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/65 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
+          <div className="relative bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-xl overflow-hidden my-auto">
+            <div className="h-2 bg-gradient-to-r from-blue-600 via-indigo-600 to-emerald-500" />
+
+            <div className="p-6 max-h-[92vh] overflow-y-auto space-y-4">
+              {/* Header */}
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-2xl bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center shrink-0">
+                    <Clock className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-base sm:text-lg font-black text-slate-900">
+                      ยืนยันการปรับเปลี่ยนวัน-เวลานัดรับและส่งคืน
+                    </h3>
+                    <p className="text-xs text-slate-500 font-semibold mt-0.5">
+                      รายการ: <span className="text-slate-900 font-extrabold">{rescheduleTarget.title || rescheduleTarget.request_no}</span>
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRescheduleTarget(null)}
+                  className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* ข้อความจาก Admin */}
+              {(rescheduleTarget.reschedule_note || rescheduleTarget.admin_note) && (
+                <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
+                  <span className="font-black text-amber-800 block">
+                    ข้อความจากเจ้าหน้าที่ดูแลห้องปฏิบัติการ:
+                  </span>
+                  <p className="font-semibold">
+                    {rescheduleTarget.reschedule_note || rescheduleTarget.admin_note}
+                  </p>
+                </div>
+              )}
+
+              {/* เปรียบเทียบวัน-เวลาเดิม vs วัน-เวลาใหม่ที่ Admin เสนอ */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+                  <span className="text-[11px] font-black text-slate-400 uppercase tracking-wider block">
+                    วัน-เวลาเดิมที่คุณขอไว้
+                  </span>
+                  <p className="text-slate-600 font-bold">
+                    นัดรับ: <span className="line-through">{rescheduleTarget.borrow_date || '-'}</span>
+                  </p>
+                  <p className="text-slate-600 font-bold">
+                    ส่งคืน: <span className="line-through">{rescheduleTarget.return_date || '-'}</span>
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-blue-50 border-2 border-blue-300 space-y-1.5">
+                  <span className="text-[11px] font-black text-blue-700 uppercase tracking-wider block">
+                    วัน-เวลาใหม่ที่เจ้าหน้าที่เสนอ
+                  </span>
+                  <p className="text-blue-950 font-black">
+                    นัดรับ: {rescheduleTarget.proposed_borrow_date || rescheduleTarget.borrow_date}
+                  </p>
+                  <p className="text-indigo-950 font-black">
+                    ส่งคืน: {rescheduleTarget.proposed_return_date || rescheduleTarget.return_date}
+                  </p>
+                </div>
+              </div>
+
+              {/* กรณี User ไม่สะดวกในเวลาที่ Admin เสนอ สามารถกดเสนอเวลาอื่นกลับไปหา Admin ได้ */}
+              {isCounterMode && (
+                <div className="p-4 rounded-2xl bg-purple-50/70 border border-purple-200 space-y-3 animate-in fade-in duration-150">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-purple-900">
+                      ระบุวัน-เวลาที่คุณสะดวกเพื่อส่งกลับให้เจ้าหน้าที่พิจารณา:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setIsCounterMode(false)}
+                      className="text-[11px] font-bold text-slate-500 hover:text-slate-700 cursor-pointer"
+                    >
+                      ซ่อน
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        วันที่สะดวกรับอุปกรณ์
+                      </label>
+                      <input
+                        type="date"
+                        value={counterBorrowDate}
+                        onChange={(e) => setCounterBorrowDate(e.target.value)}
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        เวลาสะดวกรับอุปกรณ์
+                      </label>
+                      <input
+                        type="time"
+                        value={counterBorrowTime}
+                        onChange={(e) => setCounterBorrowTime(e.target.value)}
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        วันที่สะดวกส่งคืน
+                      </label>
+                      <input
+                        type="date"
+                        value={counterReturnDate}
+                        onChange={(e) => setCounterReturnDate(e.target.value)}
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        เวลาสะดวกส่งคืน (ถ้ามี)
+                      </label>
+                      <input
+                        type="time"
+                        value={counterReturnTime}
+                        onChange={(e) => setCounterReturnTime(e.target.value)}
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      ข้อความเพิ่มเติมถึงเจ้าหน้าที่:
+                    </label>
+                    <input
+                      type="text"
+                      value={counterUserNote}
+                      onChange={(e) => setCounterUserNote(e.target.value)}
+                      placeholder="เช่น ขอเป็นวันพรุ่งนี้เวลา 10:30 น. แทนได้ไหมครับ..."
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900"
+                    />
+                  </div>
+
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      disabled={respondingSchedule}
+                      onClick={() => handleRespondSchedule('COUNTER')}
+                      className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-black shadow-xs transition-all cursor-pointer"
+                    >
+                      {respondingSchedule ? 'กำลังส่ง...' : 'ส่งข้อเสนอเวลาใหม่ให้เจ้าหน้าที่'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* ปุ่มตัดสินใจของเจ้าของรายการ */}
+              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  disabled={respondingSchedule}
+                  onClick={() => handleRespondSchedule('CANCEL')}
+                  className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition-all cursor-pointer"
+                >
+                  ยกเลิกคำขอยืมนี้
+                </button>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {!isCounterMode && (
+                    <button
+                      type="button"
+                      disabled={respondingSchedule}
+                      onClick={() => setIsCounterMode(true)}
+                      className="px-3.5 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all cursor-pointer"
+                    >
+                      ขอเสนอเวลาอื่นกลับ
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={respondingSchedule}
+                    onClick={() => handleRespondSchedule('ACCEPT')}
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-md shadow-emerald-500/20 transition-all cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>
+                      {respondingSchedule ? 'กำลังยืนยัน...' : 'ยืนยันตกลงตามเวลานัดใหม่'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 4.8 MODAL: ยืนยันการลบรายการที่ไม่อนุมัติกลางจอ */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="relative bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden my-auto">
+            <div className="h-2 bg-rose-600" />
+            <div className="p-6">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center shrink-0">
+                    <Trash2 className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-black text-slate-900">ยืนยันการลบรายการ</h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      ต้องการลบรายการคำขอที่ไม่อนุมัตินี้ออกจากระบบใช่หรือไม่
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDeleteTarget(null)}
+                  className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500 font-bold">ชื่อรายการ:</span>
+                  <span className="font-extrabold text-slate-900 text-right">
+                    {deleteTarget.title || deleteTarget.request_no}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500 font-bold">รหัสคำขอ:</span>
+                  <span className="font-mono font-bold text-slate-700">{deleteTarget.request_no}</span>
+                </div>
+              </div>
+
+              <div className="mt-6 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setDeleteTarget(null)}
+                  disabled={deletingRequest}
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all cursor-pointer"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmDeleteRejected}
+                  disabled={deletingRequest}
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-md shadow-rose-500/25 transition-all cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>{deletingRequest ? 'กำลังลบ...' : 'ยืนยันการลบ'}</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

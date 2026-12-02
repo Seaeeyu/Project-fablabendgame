@@ -12,6 +12,9 @@ import {
 import PolicySettingsView from '@/components/PolicySettingsView';
 import EquipmentManagementView from '@/components/EquipmentManagementView';
 import BorrowApprovalView from '@/components/BorrowApprovalView';
+import EquipmentReservationView from '@/components/EquipmentReservationView';
+import ReturnApprovalView from '@/components/ReturnApprovalView';
+import UserProfileView from '@/components/UserProfileView';
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -22,7 +25,7 @@ export default function AdminDashboard() {
   const [activeTab, setActiveTab] = useState<
     'approvals' | 'handover' | 'equipment' | 'damaged' |
     'catalog' | 'reserve' | 'history' | 'report' |
-    'policy' | 'dashboard'
+    'policy' | 'dashboard' | 'profile'
   >('approvals');
 
   const loadPermissions = () => {
@@ -315,8 +318,12 @@ export default function AdminDashboard() {
                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
                 className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-slate-100 text-blue-600 hover:text-blue-700 text-xs sm:text-sm font-semibold transition-all cursor-pointer"
               >
-                <div className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs">
-                  <UserCircle2 className="w-5 h-5" />
+                <div className="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs overflow-hidden border border-slate-200">
+                  {user?.avatar_url ? (
+                    <img src={user.avatar_url} alt={user?.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <UserCircle2 className="w-5 h-5" />
+                  )}
                 </div>
                 <span className="text-slate-800 font-bold">{user?.name}</span>
                 <ChevronDown className="w-4 h-4 text-slate-400" />
@@ -334,6 +341,16 @@ export default function AdminDashboard() {
                   </div>
 
                   <button
+                    onClick={() => { setActiveTab('profile'); setIsDropdownOpen(false); }}
+                    className="w-full flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer text-left"
+                  >
+                    <UserCircle2 className="w-4 h-4 text-blue-600" />
+                    <span>ตั้งค่าโปรไฟล์ (Account Setting)</span>
+                  </button>
+
+                  <div className="border-t border-slate-100 my-1" />
+
+                  <button
                     onClick={handleLogout}
                     className="w-full flex items-center gap-2 px-4 py-2 text-xs text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
                   >
@@ -349,19 +366,12 @@ export default function AdminDashboard() {
         {/* Content Body */}
         <main className="p-6 sm:p-8 flex-1 space-y-6">
           {/* Section Panels ตามแท็บที่เลือก */}
+          {activeTab === 'profile' && (
+            <UserProfileView user={user} onUserUpdated={setUser} onLogout={handleLogout} />
+          )}
           {activeTab === 'approvals' && <BorrowApprovalView currentUser={user} />}
 
-          {activeTab === 'handover' && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
-              <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-4 border border-emerald-100">
-                <PackageCheck className="w-8 h-8" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900">ระบบส่งมอบและรับคืนอุปกรณ์</h3>
-              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
-                บันทึกการส่งมอบอุปกรณ์ และตรวจสอบสภาพความสมบูรณ์หลังรับคืน
-              </p>
-            </div>
-          )}
+          {activeTab === 'handover' && <ReturnApprovalView currentUser={user} />}
 
           {activeTab === 'equipment' && <EquipmentManagementView />}
 
@@ -386,13 +396,7 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          {activeTab === 'reserve' && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
-              <Calendar className="w-12 h-12 text-blue-500 mx-auto mb-3" />
-              <h3 className="text-lg font-bold text-slate-900">จองยืมอุปกรณ์</h3>
-              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">ส่งคำขอจองอุปกรณ์ล่วงหน้า</p>
-            </div>
-          )}
+          {activeTab === 'reserve' && <EquipmentReservationView currentUser={user} />}
 
           {activeTab === 'history' && (
             <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">

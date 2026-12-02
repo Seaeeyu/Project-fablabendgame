@@ -12,6 +12,10 @@ import {
 import PolicySettingsView from '@/components/PolicySettingsView';
 import EquipmentManagementView from '@/components/EquipmentManagementView';
 import EquipmentReservationView from '@/components/EquipmentReservationView';
+import UserReturnView from '@/components/UserReturnView';
+import BorrowApprovalView from '@/components/BorrowApprovalView';
+import ReturnApprovalView from '@/components/ReturnApprovalView';
+import UserProfileView from '@/components/UserProfileView';
 
 export default function UserDashboard() {
   const router = useRouter();
@@ -21,7 +25,7 @@ export default function UserDashboard() {
   const [permissions, setPermissions] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<
     'reserve' | 'return' | 'history' | 'report' | 'catalog' |
-    'approvals' | 'handover' | 'equipment' | 'damaged' | 'policy' | 'dashboard'
+    'approvals' | 'handover' | 'equipment' | 'damaged' | 'policy' | 'dashboard' | 'profile'
   >('reserve');
 
   const [returnSuccess, setReturnSuccess] = useState<string | null>(null);
@@ -316,8 +320,12 @@ export default function UserDashboard() {
                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
                 className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-slate-100 text-blue-600 hover:text-blue-700 text-xs sm:text-sm font-semibold transition-all cursor-pointer"
               >
-                <div className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs">
-                  <UserCircle2 className="w-5 h-5" />
+                <div className="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs overflow-hidden border border-slate-200">
+                  {user?.avatar_url ? (
+                    <img src={user.avatar_url} alt={user?.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <UserCircle2 className="w-5 h-5" />
+                  )}
                 </div>
                 <span className="text-slate-800 font-bold">{user?.name}</span>
                 <ChevronDown className="w-4 h-4 text-slate-400" />
@@ -330,9 +338,17 @@ export default function UserDashboard() {
                     <p className="text-xs text-slate-400 font-medium">เข้าสู่ระบบในชื่อ</p>
                     <p className="text-xs font-bold text-slate-800 truncate">{user?.name}</p>
                     <p className="text-[11px] text-blue-600 font-semibold mt-0.5">
-                      นักศึกษา / ผู้ใช้ทั่วไป ({user?.student_id})
+                      ผู้ใช้งาน ({user?.student_id})
                     </p>
                   </div>
+
+                  <button
+                    onClick={() => { setActiveTab('profile'); setIsDropdownOpen(false); }}
+                    className="w-full flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors text-left cursor-pointer"
+                  >
+                    <UserCircle2 className="w-4 h-4 text-blue-600" />
+                    <span>ตั้งค่าโปรไฟล์ (Account Setting)</span>
+                  </button>
 
                   <button
                     onClick={() => { setActiveTab('history'); setIsDropdownOpen(false); }}
@@ -364,86 +380,8 @@ export default function UserDashboard() {
           {/* แท็บ: จองยืมอุปกรณ์ (ออกแบบตาม Mockup: รายการยืม/เบิกอุปกรณ์) */}
           {activeTab === 'reserve' && <EquipmentReservationView currentUser={user} />}
 
-          {/* แท็บ: การคืนอุปกรณ์ (สร้าง UI สวยงามตามระบบ FabLab) */}
-          {activeTab === 'return' && (
-            <div className="space-y-6">
-              {/* Header Box */}
-              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-7 shadow-xs flex flex-col md:flex-row md:items-center md:justify-between gap-5">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-indigo-600 to-blue-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/20">
-                      <RotateCcw className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h3 className="text-xl font-black text-slate-900 tracking-tight">
-                        ระบบการคืนอุปกรณ์ FabLab
-                      </h3>
-                      <p className="text-xs text-slate-500 font-medium">
-                        รายการอุปกรณ์ที่คุณกำลังถือครอง และขั้นตอนการส่งมอบคืนห้องปฏิบัติการ
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setReturnSuccess('เปิดโหมดสแกน QR หน้าเคาน์เตอร์ FabLab สำเร็จ');
-                      setTimeout(() => setReturnSuccess(null), 3000);
-                    }}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition-all cursor-pointer"
-                  >
-                    <Scan className="w-4 h-4 text-blue-400" />
-                    <span>สแกน QR จุดคืนอุปกรณ์</span>
-                  </button>
-                </div>
-              </div>
-
-              {returnSuccess && (
-                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2.5 shadow-xs">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                  <span>{returnSuccess}</span>
-                </div>
-              )}
-
-              {/* Status / Active Borrowed List */}
-              <div className="bg-white rounded-3xl border border-slate-200/90 overflow-hidden shadow-xs">
-                <div className="px-6 py-4.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
-                  <div className="flex items-center gap-2">
-                    <Package className="w-4 h-4 text-indigo-600" />
-                    <span className="text-xs font-black text-slate-800 uppercase tracking-wider">
-                      อุปกรณ์ที่กำลังอยู่ในความครอบครอง
-                    </span>
-                  </div>
-                  <span className="text-xs font-bold text-slate-500">0 รายการ</span>
-                </div>
-
-                <div className="py-16 text-center text-slate-400 font-medium text-xs px-6">
-                  <div className="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400 mx-auto mb-3">
-                    <CheckCircle className="w-7 h-7 text-emerald-500" />
-                  </div>
-                  <p className="text-sm font-bold text-slate-700">ไม่มีอุปกรณ์ที่ค้างส่งคืนในขณะนี้</p>
-                  <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-                    เมื่อคุณได้รับมอบอุปกรณ์จากเจ้าหน้าที่ รายการอุปกรณ์และกำหนดส่งคืนจะปรากฏที่นี่ เพื่อให้คุณยื่นส่งคืนได้อย่างสะดวก
-                  </p>
-                </div>
-              </div>
-
-              {/* Guidelines Card */}
-              <div className="p-5 rounded-2xl bg-blue-50/70 border border-blue-200/70 flex items-start gap-3.5">
-                <Info className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
-                <div className="text-xs text-blue-900 leading-relaxed">
-                  <p className="font-bold text-sm mb-0.5">ขั้นตอนและข้อปฏิบัติในการส่งคืนอุปกรณ์:</p>
-                  <ul className="list-disc list-inside space-y-1 text-slate-700 mt-1">
-                    <li>ตรวจสอบอุปกรณ์ให้อยู่ในสภาพสมบูรณ์ พร้อมอุปกรณ์ต่อพ่วงครบถ้วน</li>
-                    <li>ส่งมอบอุปกรณ์ให้เจ้าหน้าที่ประจำห้องปฏิบัติการ FabLab RMUTT เพื่อให้เจ้าหน้าที่ตรวจสอบสภาพ</li>
-                    <li>เจ้าหน้าที่จะทำการสแกน QR Code เพื่อบันทึกการรับคืนและปรับปรุงสถานะในระบบทันที</li>
-                  </ul>
-                </div>
-              </div>
-            </div>
-          )}
+          {/* แท็บ: การคืนอุปกรณ์ */}
+          {activeTab === 'return' && <UserReturnView currentUser={user} />}
 
           {/* แท็บ: ประวัติการยืม-คืน */}
           {activeTab === 'history' && (
@@ -482,6 +420,11 @@ export default function UserDashboard() {
             </div>
           )}
 
+          {activeTab === 'profile' && (
+            <UserProfileView user={user} onUserUpdated={setUser} onLogout={handleLogout} />
+          )}
+          {activeTab === 'approvals' && <BorrowApprovalView currentUser={user} />}
+          {activeTab === 'handover' && <ReturnApprovalView currentUser={user} />}
           {activeTab === 'policy' && <PolicySettingsView />}
           {activeTab === 'equipment' && <EquipmentManagementView />}
         </main>
