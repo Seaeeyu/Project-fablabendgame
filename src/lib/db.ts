@@ -205,13 +205,83 @@ function initDB(db: Database.Database) {
       equipment_id INTEGER,
       equipment_code TEXT,
       equipment_name TEXT NOT NULL,
-      issue_type TEXT CHECK(issue_type IN ('DAMAGED', 'LOST')) NOT NULL DEFAULT 'DAMAGED',
+      issue_type TEXT CHECK(issue_type IN ('DAMAGED', 'LOST', 'MALFUNCTION')) NOT NULL DEFAULT 'DAMAGED',
       quantity INTEGER NOT NULL DEFAULT 1,
+      severity TEXT DEFAULT 'MEDIUM',
       description TEXT,
-      status TEXT CHECK(status IN ('OPEN', 'RESOLVED')) NOT NULL DEFAULT 'OPEN',
-      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      image_url TEXT,
+      status TEXT CHECK(status IN ('OPEN', 'INVESTIGATING', 'REPAIRING', 'RESOLVED')) NOT NULL DEFAULT 'OPEN',
+      admin_note TEXT,
+      resolution_type TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
   `);
+
+  // Migration: ตรวจสอบตาราง damage_reports เดิมถ้ายังมี CHECK constraint เก่า ('OPEN', 'RESOLVED') ให้ปรับโครงสร้างอย่างปลอดภัย
+  try {
+    const schemaRow = db
+      .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'damage_reports'")
+      .get() as { sql?: string } | undefined;
+    if (schemaRow?.sql && (!schemaRow.sql.includes('INVESTIGATING') || !schemaRow.sql.includes('MALFUNCTION'))) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS damage_reports_v2 (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          request_id INTEGER,
+          request_no TEXT,
+          user_id INTEGER,
+          user_name TEXT,
+          user_student_id TEXT,
+          equipment_id INTEGER,
+          equipment_code TEXT,
+          equipment_name TEXT NOT NULL,
+          issue_type TEXT CHECK(issue_type IN ('DAMAGED', 'LOST', 'MALFUNCTION')) NOT NULL DEFAULT 'DAMAGED',
+          quantity INTEGER NOT NULL DEFAULT 1,
+          severity TEXT DEFAULT 'MEDIUM',
+          description TEXT,
+          image_url TEXT,
+          status TEXT CHECK(status IN ('OPEN', 'INVESTIGATING', 'REPAIRING', 'RESOLVED')) NOT NULL DEFAULT 'OPEN',
+          admin_note TEXT,
+          resolution_type TEXT,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+        INSERT INTO damage_reports_v2 (
+          id, request_id, request_no, user_id, user_name, user_student_id,
+          equipment_id, equipment_code, equipment_name, issue_type, quantity, description, status, created_at
+        )
+        SELECT
+          id, request_id, request_no, user_id, user_name, user_student_id,
+          equipment_id, equipment_code, equipment_name, issue_type, quantity, description, status, created_at
+        FROM damage_reports;
+        DROP TABLE damage_reports;
+        ALTER TABLE damage_reports_v2 RENAME TO damage_reports;
+      `);
+    }
+  } catch {
+    // Migration already applied or skipped
+  }
+
+  // Migration: เพิ่มคอลัมน์สำหรับการนัดหมายส่งคืน/รับชิ้นใหม่ทดแทนใน damage_reports
+  const damageAlterColumns = [
+    "ALTER TABLE damage_reports ADD COLUMN request_action TEXT DEFAULT 'RETURN_ONLY'",
+    "ALTER TABLE damage_reports ADD COLUMN appointment_date TEXT",
+    "ALTER TABLE damage_reports ADD COLUMN proposed_appointment_date TEXT",
+    "ALTER TABLE damage_reports ADD COLUMN schedule_status TEXT DEFAULT 'NONE'",
+    "ALTER TABLE damage_reports ADD COLUMN schedule_note TEXT",
+    "ALTER TABLE damage_reports ADD COLUMN replacement_delivered INTEGER DEFAULT 0",
+    "ALTER TABLE damage_reports ADD COLUMN borrow_deducted INTEGER DEFAULT 0",
+    "ALTER TABLE damage_reports ADD COLUMN damaged_confirmed_qty INTEGER DEFAULT 0",
+    "ALTER TABLE damage_reports ADD COLUMN normal_confirmed_qty INTEGER DEFAULT 0",
+    "ALTER TABLE damage_reports ADD COLUMN received_qty INTEGER DEFAULT 0",
+  ];
+  for (const sql of damageAlterColumns) {
+    try {
+      db.prepare(sql).run();
+    } catch {
+      // Column already exists
+    }
+  }
 
   // Update default accounts with raw_password for easy viewing
   const superAdmin = db.prepare('SELECT id, raw_password FROM users WHERE role = ?').get('SUPER_ADMIN') as any;

@@ -15,6 +15,8 @@ import BorrowApprovalView from '@/components/BorrowApprovalView';
 import EquipmentReservationView from '@/components/EquipmentReservationView';
 import ReturnApprovalView from '@/components/ReturnApprovalView';
 import UserProfileView from '@/components/UserProfileView';
+import AdminDamageReportView from '@/components/AdminDamageReportView';
+import UserDamageReportView from '@/components/UserDamageReportView';
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -375,17 +377,7 @@ export default function AdminDashboard() {
 
           {activeTab === 'equipment' && <EquipmentManagementView />}
 
-          {activeTab === 'damaged' && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
-              <div className="w-16 h-16 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-4 border border-rose-100">
-                <AlertOctagon className="w-8 h-8" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900">รายงานอุปกรณ์ชำรุดและติดตามเกินกำหนด</h3>
-              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
-                ติดตามรายการยืมที่เกินกำหนดส่ง และจัดการข้อมูลอุปกรณ์ที่ชำรุดหรือสูญหาย
-              </p>
-            </div>
-          )}
+          {activeTab === 'damaged' && <AdminDamageReportView currentUser={user} />}
           {activeTab === 'policy' && <PolicySettingsView />}
 
           {activeTab === 'catalog' && (
@@ -406,13 +398,7 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          {activeTab === 'report' && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
-              <AlertTriangle className="w-12 h-12 text-amber-500 mx-auto mb-3" />
-              <h3 className="text-lg font-bold text-slate-900">แจ้งอุปกรณ์ชำรุด</h3>
-              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">บันทึกแจ้งปัญหาหรือความเสียหายของอุปกรณ์</p>
-            </div>
-          )}
+          {activeTab === 'report' && <UserDamageReportView currentUser={user} />}
         </main>
       </div>
     </div>

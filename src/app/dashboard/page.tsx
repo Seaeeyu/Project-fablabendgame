@@ -16,6 +16,8 @@ import UserReturnView from '@/components/UserReturnView';
 import BorrowApprovalView from '@/components/BorrowApprovalView';
 import ReturnApprovalView from '@/components/ReturnApprovalView';
 import UserProfileView from '@/components/UserProfileView';
+import UserDamageReportView from '@/components/UserDamageReportView';
+import AdminDamageReportView from '@/components/AdminDamageReportView';
 
 export default function UserDashboard() {
   const router = useRouter();
@@ -397,17 +399,7 @@ export default function UserDashboard() {
           )}
 
           {/* แท็บ: แจ้งอุปกรณ์ชำรุด */}
-          {activeTab === 'report' && (
-            <div className="bg-white rounded-3xl border border-slate-200 p-8 shadow-xs text-center py-14">
-              <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-4 border border-rose-100">
-                <AlertTriangle className="w-7 h-7" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900">แบบฟอร์มแจ้งอุปกรณ์ชำรุดหรือมีปัญหา</h3>
-              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1.5 leading-relaxed">
-                รายงานปัญหาหรือความเสียหายของอุปกรณ์ระหว่างการใช้งาน เพื่อให้เจ้าหน้าที่ตรวจสอบ
-              </p>
-            </div>
-          )}
+          {activeTab === 'report' && <UserDamageReportView currentUser={user} />}
 
           {/* แท็บ: รายการอุปกรณ์ (กรณีได้รับสิทธิ์พิเศษ) */}
           {activeTab === 'catalog' && (
@@ -425,6 +417,7 @@ export default function UserDashboard() {
           )}
           {activeTab === 'approvals' && <BorrowApprovalView currentUser={user} />}
           {activeTab === 'handover' && <ReturnApprovalView currentUser={user} />}
+          {activeTab === 'damaged' && <AdminDamageReportView currentUser={user} />}
           {activeTab === 'policy' && <PolicySettingsView />}
           {activeTab === 'equipment' && <EquipmentManagementView />}
         </main>

@@ -18,6 +18,8 @@ import BorrowApprovalView from '@/components/BorrowApprovalView';
 import ReturnApprovalView from '@/components/ReturnApprovalView';
 import UserReturnView from '@/components/UserReturnView';
 import UserProfileView from '@/components/UserProfileView';
+import AdminDamageReportView from '@/components/AdminDamageReportView';
+import UserDamageReportView from '@/components/UserDamageReportView';
 
 export default function SuperAdminDashboard() {
   const router = useRouter();
@@ -591,15 +593,7 @@ export default function SuperAdminDashboard() {
           {activeTab === 'admin_equip' && <EquipmentManagementView />}
 
           {/* TAB: แจ้งชำรุด / เกินกำหนด (Admin) */}
-          {activeTab === 'damaged' && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
-              <AlertOctagon className="w-12 h-12 text-rose-500 mx-auto mb-3" />
-              <h3 className="text-lg font-bold text-slate-900">รายงานอุปกรณ์ชำรุดและติดตามเกินกำหนด</h3>
-              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
-                ติดตามรายการยืมที่เกินกำหนดส่ง และจัดการข้อมูลอุปกรณ์ที่ชำรุดหรือสูญหาย
-              </p>
-            </div>
-          )}
+          {activeTab === 'damaged' && <AdminDamageReportView currentUser={user} />}
 
           {/* TAB: รายการอุปกรณ์ (User) */}
           {activeTab === 'user_catalog' && (
@@ -630,15 +624,7 @@ export default function SuperAdminDashboard() {
           )}
 
           {/* TAB: แจ้งชำรุด (User) */}
-          {activeTab === 'user_report' && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs text-center py-16">
-              <AlertTriangle className="w-12 h-12 text-rose-500 mx-auto mb-3" />
-              <h3 className="text-lg font-bold text-slate-900">แบบฟอร์มแจ้งอุปกรณ์มีปัญหา (User)</h3>
-              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
-                ทดสอบฟอร์มยื่นรายงานความเสียหายระหว่างใช้งานของนักศึกษา
-              </p>
-            </div>
-          )}
+          {activeTab === 'user_report' && <UserDamageReportView currentUser={user} />}
           {/* TAB: โปรไฟล์ผู้ใช้งาน */}
           {activeTab === 'profile' && (
             <UserProfileView user={user} onUserUpdated={setUser} onLogout={handleLogout} />

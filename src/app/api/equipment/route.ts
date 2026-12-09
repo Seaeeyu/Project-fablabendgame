@@ -53,47 +53,150 @@ export async function GET(request: Request) {
       });
     }
 
-    const search = searchParams.get('search') || '';
+    const search = (searchParams.get('search') || '').trim().toLowerCase();
     const status = searchParams.get('status') || 'ALL';
     const category = searchParams.get('category') || 'ALL';
     const itemType = searchParams.get('item_type') || 'ALL';
-    const page = parseInt(searchParams.get('page') || '1', 10);
-    const limit = parseInt(searchParams.get('limit') || '10', 10);
+    const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10));
+    const limit = Math.max(1, parseInt(searchParams.get('limit') || '10', 10));
     const offset = (page - 1) * limit;
 
-    let query = 'SELECT * FROM equipment WHERE 1=1';
-    const params: any[] = [];
+    // 1. ดึงข้อมูลอุปกรณ์ทั้งหมดเพื่อนำมาคำนวณและซิงค์กับข้อมูลจริง
+    const allEquipment = db.prepare('SELECT * FROM equipment ORDER BY id ASC').all() as any[];
 
-    if (search.trim()) {
-      query += ' AND (name LIKE ? OR code LIKE ? OR category LIKE ? OR location LIKE ?)';
-      const s = `%${search.trim()}%`;
-      params.push(s, s, s, s);
+    // 2. ดึงข้อมูลการยืมที่กำลังใช้งานอยู่จริง (status = 'BORROWED')
+    const activeBorrows = db
+      .prepare("SELECT id, request_no, title, user_name, user_student_id, equipment_id, quantity, return_date, items_json FROM borrow_requests WHERE status = 'BORROWED'")
+      .all() as any[];
+
+    const borrowMap = new Map<
+      number,
+      {
+        qty: number;
+        borrowers: Array<{
+          request_id: number;
+          request_no: string;
+          title: string;
+          user_name: string;
+          user_student_id: string;
+          quantity: number;
+          return_date: string;
+        }>;
+      }
+    >();
+
+    const addBorrowEntry = (eqId: number, qty: number, req: any) => {
+      if (!eqId) return;
+      const cur = borrowMap.get(eqId) || { qty: 0, borrowers: [] };
+      cur.qty += qty;
+      cur.borrowers.push({
+        request_id: req.id,
+        request_no: req.request_no,
+        title: req.title || '',
+        user_name: req.user_name || '',
+        user_student_id: req.user_student_id || '',
+        quantity: qty,
+        return_date: req.return_date || '',
+      });
+      borrowMap.set(eqId, cur);
+    };
+
+    for (const req of activeBorrows) {
+      let parsed: any[] = [];
+      if (req.items_json) {
+        try {
+          const p = JSON.parse(req.items_json);
+          if (Array.isArray(p)) parsed = p;
+        } catch {}
+      }
+      if (parsed.length > 0) {
+        for (const it of parsed) {
+          addBorrowEntry(Number(it.equipment_id), Number(it.quantity) || 1, req);
+        }
+      } else if (req.equipment_id) {
+        addBorrowEntry(Number(req.equipment_id), Number(req.quantity) || 1, req);
+      }
     }
 
-    if (status !== 'ALL') {
-      query += ' AND status = ?';
-      params.push(status);
+    // 3. ดึงข้อมูลแจ้งชำรุด/สูญหายที่ยังไม่ปิดเคสจริง
+    const activeDamages = db
+      .prepare("SELECT equipment_id, issue_type, quantity FROM damage_reports WHERE status IN ('OPEN', 'INVESTIGATING', 'REPAIRING') AND equipment_id IS NOT NULL")
+      .all() as any[];
+
+    const damageMap = new Map<number, { damaged_qty: number; lost_qty: number; report_count: number }>();
+    for (const d of activeDamages) {
+      const eqId = Number(d.equipment_id);
+      if (!eqId) continue;
+      const cur = damageMap.get(eqId) || { damaged_qty: 0, lost_qty: 0, report_count: 0 };
+      const qty = Number(d.quantity) || 1;
+      if (d.issue_type === 'LOST') {
+        cur.lost_qty += qty;
+      } else {
+        cur.damaged_qty += qty;
+      }
+      cur.report_count += 1;
+      damageMap.set(eqId, cur);
     }
 
-    if (category !== 'ALL') {
-      query += ' AND category = ?';
-      params.push(category);
-    }
+    // 4. ผูกข้อมูลจริงเข้ากับอุปกรณ์แต่ละชิ้น
+    const enrichedEquipment = allEquipment.map((eq) => {
+      const b = borrowMap.get(eq.id);
+      const d = damageMap.get(eq.id);
+      return {
+        ...eq,
+        borrowed_qty: b?.qty || 0,
+        active_borrowers: b?.borrowers || [],
+        damaged_qty: d?.damaged_qty || 0,
+        lost_qty: d?.lost_qty || 0,
+        active_damage_count: d?.report_count || 0,
+      };
+    });
 
-    if (itemType !== 'ALL') {
-      query += ' AND item_type = ?';
-      params.push(itemType);
-    }
+    const matchesSearchAndCategory = (eq: any) => {
+      if (category !== 'ALL' && eq.category !== category) return false;
+      if (search) {
+        const hay = `${eq.name || ''} ${eq.code || ''} ${eq.category || ''} ${eq.location || ''}`.toLowerCase();
+        if (!hay.includes(search)) return false;
+      }
+      return true;
+    };
 
-    // Count total
-    const countQuery = query.replace('SELECT *', 'SELECT COUNT(*) as total');
-    const totalRow = db.prepare(countQuery).get(...params) as { total: number };
-    const total = totalRow.total;
+    const matchesStatus = (eq: any, targetStatus: string) => {
+      if (targetStatus === 'ALL') return true;
+      if (targetStatus === 'AVAILABLE') return eq.status === 'AVAILABLE' && eq.available > 0;
+      if (targetStatus === 'BORROWED') return eq.status === 'BORROWED' || eq.borrowed_qty > 0;
+      if (targetStatus === 'DAMAGED') return eq.status === 'DAMAGED' || eq.damaged_qty > 0;
+      if (targetStatus === 'LOST') return eq.status === 'LOST' || eq.lost_qty > 0;
+      return eq.status === targetStatus;
+    };
 
-    // Get paginated rows
-    query += ' ORDER BY id ASC LIMIT ? OFFSET ?';
-    params.push(limit, offset);
-    const items = db.prepare(query).all(...params);
+    // 5. คำนวณจำนวนจริงสำหรับตัวกรองสถานะ (ซิงค์ตาม search, category และ itemType)
+    const baseForStatusCounts = enrichedEquipment.filter(
+      (eq) => matchesSearchAndCategory(eq) && (itemType === 'ALL' || eq.item_type === itemType)
+    );
+    const statusCounts = {
+      ALL: baseForStatusCounts.length,
+      AVAILABLE: baseForStatusCounts.filter((eq) => matchesStatus(eq, 'AVAILABLE')).length,
+      BORROWED: baseForStatusCounts.filter((eq) => matchesStatus(eq, 'BORROWED')).length,
+      DAMAGED: baseForStatusCounts.filter((eq) => matchesStatus(eq, 'DAMAGED')).length,
+      LOST: baseForStatusCounts.filter((eq) => matchesStatus(eq, 'LOST')).length,
+      SUSPENDED: baseForStatusCounts.filter((eq) => matchesStatus(eq, 'SUSPENDED')).length,
+    };
+
+    // 6. คำนวณจำนวนจริงสำหรับแท็บประเภท (ซิงค์ตาม search, category และ status)
+    const baseForTypeCounts = enrichedEquipment.filter(
+      (eq) => matchesSearchAndCategory(eq) && matchesStatus(eq, status)
+    );
+    const itemTypeCounts = {
+      ALL: baseForTypeCounts.length,
+      ครุภัณฑ์: baseForTypeCounts.filter((eq) => eq.item_type === 'ครุภัณฑ์').length,
+      เบิกจ่าย: baseForTypeCounts.filter((eq) => eq.item_type === 'เบิกจ่าย').length,
+    };
+
+    // 7. กรองรายการสุดท้ายและแบ่งหน้า
+    const filtered = baseForStatusCounts.filter((eq) => matchesStatus(eq, status));
+    const total = filtered.length;
+    const items = filtered.slice(offset, offset + limit);
 
     return NextResponse.json(
       {
@@ -102,6 +205,8 @@ export async function GET(request: Request) {
         page,
         limit,
         totalPages: Math.ceil(total / limit) || 1,
+        statusCounts,
+        itemTypeCounts,
         nextCode: getNextEquipmentCode(db),
       },
       {
@@ -254,6 +359,47 @@ export async function PUT(request: Request) {
     const updated = db.prepare('SELECT * FROM equipment WHERE id = ?').get(id);
 
     return NextResponse.json({ message: 'บันทึกการแก้ไขอุปกรณ์เรียบร้อย', equipment: updated });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+// PATCH /api/equipment (อัปเดตสถานะหรือจำนวนคงเหลือด่วนจากตาราง)
+export async function PATCH(request: Request) {
+  try {
+    const auth = await getAuthUser();
+    if (!auth || (auth.role !== 'ADMIN' && auth.role !== 'SUPER_ADMIN')) {
+      return NextResponse.json({ error: 'ไม่มีสิทธิ์ในการแก้ไขอุปกรณ์' }, { status: 403 });
+    }
+
+    const body = await request.json();
+    const { id, status, available } = body;
+    if (!id) {
+      return NextResponse.json({ error: 'ต้องระบุ ID ของอุปกรณ์' }, { status: 400 });
+    }
+
+    const db = getDB();
+    const existing = db.prepare('SELECT * FROM equipment WHERE id = ?').get(id) as any;
+    if (!existing) {
+      return NextResponse.json({ error: 'ไม่พบอุปกรณ์ในระบบ' }, { status: 404 });
+    }
+
+    const validStatuses = ['AVAILABLE', 'BORROWED', 'DAMAGED', 'LOST', 'SUSPENDED'];
+    const nextStatus = validStatuses.includes(status) ? status : existing.status;
+    let nextAvailable = existing.available;
+    if (available !== undefined) {
+      const parsedAvail = parseInt(String(available), 10);
+      if (!Number.isNaN(parsedAvail)) {
+        nextAvailable = Math.max(0, Math.min(parsedAvail, existing.quantity));
+      }
+    }
+
+    db.prepare(
+      'UPDATE equipment SET status = ?, available = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+    ).run(nextStatus, nextAvailable, id);
+
+    const updated = db.prepare('SELECT * FROM equipment WHERE id = ?').get(id);
+    return NextResponse.json({ message: 'อัปเดตสถานะอุปกรณ์เรียบร้อย', equipment: updated });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
